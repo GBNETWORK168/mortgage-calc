@@ -783,9 +783,24 @@
     }
     .btn-copy {
       width: auto;
+      max-width: 100%;
       padding: 9px 18px;
       font-size: 0.92rem;
       letter-spacing: 0.1em;
+    }
+    @media (max-width: 520px) {
+      .copy-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        justify-content: stretch;
+        gap: 8px 10px;
+      }
+      .btn-copy {
+        width: 100%;
+        padding: 9px 8px;
+        font-size: 0.84rem;
+        letter-spacing: 0.04em;
+      }
     }
     .btn-copy:disabled {
       opacity: 0.5;
@@ -1256,12 +1271,13 @@
       </section>
 
       <section class="card" id="script-card">
-        <h2 class="section-title title-row"><span class="section-title-text">話術稿</span><label class="oral-switch" title="開啟後話術稿與互動版提詞改用好念的整數與短句；畫面數字、圖表與 PDF 仍為精確數字"><input type="checkbox" data-oral-toggle><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></h2>
+        <h2 class="section-title title-row"><span class="section-title-text">話術稿</span><label class="oral-switch" title="開啟後話術稿與互動版提詞改用好念的整數與短句；畫面數字與圖表仍為精確數字。下載 PDF 請用下方口語版或精確版按鈕。"><input type="checkbox" data-oral-toggle><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></h2>
         <p id="script-empty" class="placeholder hidden">請先完成上方房產價值與配息試算，即可帶出話術稿。</p>
         <div id="script-body" class="script-body"></div>
         <div class="copy-row">
           <button type="button" class="btn btn-copy" id="copy-script">複製話術</button>
-          <button type="button" class="btn btn-copy" id="download-script-pdf">下載話術 PDF</button>
+          <button type="button" class="btn btn-copy" id="download-script-pdf-oral" title="話術與摘要卡都用好念的整數與短句，不跟著上方口語開關">下載口語版 PDF</button>
+          <button type="button" class="btn btn-copy" id="download-script-pdf-exact" title="話術與摘要卡都用精確數字，不跟著上方口語開關">下載精確版 PDF</button>
           <button type="button" class="btn btn-copy btn-present" id="open-present" title="開啟給客戶看的全螢幕互動畫面，帶入目前試算數字">互動版畫面</button>
         </div>
         <p class="fpe-info" id="fpe-info">FPE 商品資訊：—</p>
@@ -1274,8 +1290,8 @@
     </div>
   </div>
 
-  <script src="script-pdf.js"></script>
-  <script src="script-oral.js"></script>
+  <script src="script-pdf.js?v=20261130oral"></script>
+  <script src="script-oral.js?v=20261130oral"></script>
   <link rel="stylesheet" href="present.css">
   <script>
     const AUTH_KEY = "mc_auth";
@@ -1712,6 +1728,13 @@
     /* 口語版話術的取整與斷句規則在 script-oral.js（index 與 dividend 共用） */
     var lastScriptPartsOral = [];
 
+    function setPdfBtnsDisabled(off) {
+      ["download-script-pdf-oral", "download-script-pdf-exact"].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.disabled = off;
+      });
+    }
+
     function scriptLinesToHtml(parts) {
       return parts.map(function (p) {
         if (p.sec) return '<p class="script-sec">' + p.sec + "</p>";
@@ -1973,8 +1996,7 @@
         if (hint) hint.textContent = "";
         if (empty) empty.classList.remove("hidden");
         if (copyBtn) copyBtn.disabled = true;
-        var pdfBtn0 = document.getElementById("download-script-pdf");
-        if (pdfBtn0) pdfBtn0.disabled = true;
+        setPdfBtnsDisabled(true);
         ["sum-fpe","sum-cash","sum-extra","sum-at65","sum-fpe-info"].forEach(function (k) { setText(k, "—"); });
         const wb0 = document.getElementById("fpe-warn"); if (wb0) wb0.classList.add("hidden");
         setText("fpe-info", "FPE 商品資訊：—");
@@ -1987,8 +2009,7 @@
       }
       if (empty) empty.classList.add("hidden");
       if (copyBtn) copyBtn.disabled = false;
-      var pdfBtn1 = document.getElementById("download-script-pdf");
-      if (pdfBtn1) pdfBtn1.disabled = false;
+      setPdfBtnsDisabled(false);
 
       const pay = monthlyPayment(loanWan * 10000, annualPct, years);
       const yearYuan = Math.round(pay) * 12;
@@ -2557,17 +2578,28 @@
       }
     });
 
-    document.getElementById("download-script-pdf").addEventListener("click", function () {
+    function downloadScriptPdf(oral, btn) {
       if (!lastScriptParts.length || !window.ScriptPdf) return;
       var age = lastScriptMeta.age;
+      var parts = oral && lastScriptPartsOral.length ? lastScriptPartsOral : lastScriptParts;
+      var cards = lastScriptCards;
+      if (oral && window.McScriptOral && typeof McScriptOral.cards === "function") {
+        cards = McScriptOral.cards(lastScriptCards);
+      }
       ScriptPdf.download({
         pageTitle: "讓你的房產更有價值",
-        caseName: "案例一：" + (isFinite(age) ? age + " 歲工程師" : "") + "房產活化話術",
-        fileStem: "房產活化話術",
-        parts: lastScriptParts,
-        cards: lastScriptCards,
+        caseName: "案例一：" + (isFinite(age) ? age + " 歲工程師" : "") + "房產活化話術" + (oral ? "（口語版）" : "（精確版）"),
+        fileStem: oral ? "房產活化話術_口語版" : "房產活化話術_精確版",
+        parts: parts,
+        cards: cards,
         disclaimer: "利率、配息率與壓力測試皆為試算假設數字，非任何商品之保證報酬；配息不保證且可能來自本金，未計淨值與匯率波動。實際貸款成數與利率依銀行核貸結果。FPE 倍數與解約金依中分紅假設，紅利非保證。"
-      }, this);
+      }, btn);
+    }
+    document.getElementById("download-script-pdf-oral").addEventListener("click", function () {
+      downloadScriptPdf(true, this);
+    });
+    document.getElementById("download-script-pdf-exact").addEventListener("click", function () {
+      downloadScriptPdf(false, this);
     });
 
     /* 手動輸入暫存：切換頁面或重新整理後自動還原；「重新設定」才回到初始值（不碰登入資料） */

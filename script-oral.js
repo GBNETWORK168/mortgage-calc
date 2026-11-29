@@ -1,6 +1,7 @@
-/* 口語版話術（index.html、dividend.html 共用）：只改話術稿／提詞的念法，畫面數字、圖表、PDF 仍用精確數字。
-   頁面需自行宣告 lastScriptPartsOral，並在 updateScript 用 isOralScript() 決定顯示哪一版。 */
-/* ---- 口語版話術：只改話術稿／提詞的念法（好念的整數與短句），畫面數字、圖表、PDF 仍用精確數字 ---- */
+/* 口語版話術（index.html、dividend.html 共用）：改話術稿／提詞的念法，以及「下載口語版 PDF」的稿與摘要卡。
+   頁面需自行宣告 lastScriptPartsOral，並在 updateScript 用 isOralScript() 決定畫面上顯示哪一版。
+   畫面數字與圖表仍用精確數字；「下載精確版 PDF」也仍用精確數字，不跟著口語開關。 */
+/* ---- 口語版話術：好念的整數與短句；供話術稿、提詞與口語版 PDF 使用 ---- */
 const ORAL_KEY = "mc_script_oral";
 function isOralScript() { try { return localStorage.getItem(ORAL_KEY) === "1"; } catch (e) { return false; } }
 function setOralScript(on) {
@@ -91,4 +92,11 @@ function oralizePart(p) {
   if (p.step) return { step: p.step, text: p.text };
   return { who: p.who, text: oralSplit(oralNum(p.text)) };
 }
-window.McScriptOral = { isOn: isOralScript, set: setOralScript, num: oralNum, split: oralSplit };
+function oralizeCards(cards) {
+  return (cards || []).map(function (c) {
+    var o = { label: c.label, value: oralNum(c.value || "") };
+    if (c.tone) o.tone = c.tone;
+    return o;
+  });
+}
+window.McScriptOral = { isOn: isOralScript, set: setOralScript, num: oralNum, split: oralSplit, part: oralizePart, cards: oralizeCards };

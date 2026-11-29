@@ -65,7 +65,7 @@
       ".sp-card-label{font-size:11px;font-weight:700;letter-spacing:0.08em;color:#1A73B0;line-height:1.3;}",
       ".sp-card-value{margin:4px 0 0;font-family:\"Noto Serif TC\",\"Noto Sans TC\",serif;font-weight:700;font-size:16px;color:#0E4E7A;line-height:1.35;word-break:break-word;}",
       ".sp-sec{margin:10px 0 6px;padding:0 0 4px;font-weight:700;font-size:14px;letter-spacing:0.08em;color:#0E4E7A;border-bottom:1px solid #CDE3F0;}",
-      ".sp-line{margin:0 0 6px;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.75;box-sizing:border-box;}",
+      ".sp-line{margin:0 0 6px;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.75;box-sizing:border-box;white-space:pre-line;}",
       ".sp-line.biz{background:#E8F4FB;border-left:3px solid #1A73B0;}",
       ".sp-line.cli{background:#F3F6F8;border-left:3px solid #8AA4B5;}",
       ".sp-who{display:inline-block;font-weight:700;margin-right:6px;letter-spacing:0.06em;}",
@@ -74,7 +74,7 @@
       ".sp-disc{margin:12px 0 0;font-size:10px;line-height:1.6;color:#4E6E85;}",
       ".sp-step{margin:0 0 6px;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.65;background:#E8F4FB;color:#0E4E7A;display:flex;align-items:flex-start;gap:8px;box-sizing:border-box;}",
       ".sp-step-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1A73B0;color:#fff;font-size:11px;font-weight:700;margin-top:1px;}",
-      ".sp-step-t{flex:1;}",
+      ".sp-step-t{flex:1;white-space:pre-line;}",
       ".sp-card.ok .sp-card-value{color:#146C45;}",
       ".sp-card.warn .sp-card-value{color:#C2410C;}",
       ".sp-footer{position:absolute;left:" + PAD_X + "px;right:" + PAD_X + "px;bottom:0;height:72px;border-top:1px solid #CDE3F0;display:flex;align-items:center;justify-content:space-between;gap:12px;}",
@@ -211,6 +211,8 @@
     if (n >= text.length) return text;
     if (n < 8) return "";
     var slice = text.slice(0, n);
+    var nl = slice.lastIndexOf("\n");
+    if (nl >= 8) return slice.slice(0, nl + 1);
     var marks = "。！？；!?;，、, ";
     for (var i = slice.length - 1; i >= Math.max(8, slice.length - 24); i--) {
       if (marks.indexOf(slice.charAt(i)) >= 0) return slice.slice(0, i + 1);
