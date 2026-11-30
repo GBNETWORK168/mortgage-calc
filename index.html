@@ -1858,7 +1858,22 @@
       const payYuan = Math.round(pay);
       if (!(payYuan > 0)) return 0;
       const cover = insufficient ? (loanWan * 10000 * (divRatePct / 100) / 12) : payYuan;
-      return Math.max(0, Math.min(100, cover / payYuan * 100));
+      return Math.max(0, cover / payYuan * 100);
+    }
+
+    /* 電話激發版專用：少掉「約 10 成」不通順。≥95%（含超過 100%）改說幾乎整個抵掉；15%–95% 用大約 X 成；<15% 照口語百分比規則。 */
+    function phoneReduceTalk(pct) {
+      if (!(pct > 0) || !isFinite(pct)) return { clause: "", card: "" };
+      if (pct >= 95) {
+        return { clause: "每個月的房貸幾乎可以整個抵掉", card: "幾乎可以整個抵掉" };
+      }
+      if (pct < 15) {
+        const s = (typeof oralPct === "function") ? oralPct(pct) : (parseFloat(pct.toFixed(2)) + "%");
+        return { clause: "每個月的房貸壓力大概可以少掉 " + s, card: s };
+      }
+      const cheng = Math.round(pct / 10);
+      const s = "大約 " + cheng + " 成";
+      return { clause: "每個月的房貸壓力可以少掉" + s, card: s };
     }
 
     function buildPhoneParts(ctx) {
@@ -1867,16 +1882,17 @@
       function biz(s) { parts.push({ who: "業務", text: s }); }
       function cli(s) { parts.push({ who: "客戶", text: s }); }
       const reducePct = phoneReducePct(ctx.pay, ctx.loanWan, ctx.divRatePct, ctx.insufficient);
+      const talk = phoneReduceTalk(reducePct);
       const hasLeft = !ctx.insufficient && ctx.leftoverWan > 0;
       sec("開場與來電理由");
       biz("您好，打擾您一下。今天打電話來，是想跟您說一件跟房子有關的事，只耽誤您一兩分鐘。");
       sec("痛點與簡單效益");
       biz("想先請教一下，您現在每個月的房貸，會不會覺得壓力還不小？或者覺得錢都卡在房子裡，沒辦法靈活用？");
       let benefit = "我這邊先用一個簡單的算法看過。像您這間房子，價值" + ctx.prop + "，現在一個月房貸大概 " + ctx.payS + "。";
-      if (hasLeft) {
-        benefit += "如果把房子好好整理一下，每個月的房貸壓力大概可以少掉 " + parseFloat(Number(reducePct).toFixed(2)) + "%；手上還可能多出一筆" + ctx.left + "、可以靈活運用的錢。重點是，房子的價值其實不只是拿來住。";
-      } else if (reducePct > 0) {
-        benefit += "如果把房子好好整理一下，每個月的房貸壓力大概可以少掉 " + parseFloat(Number(reducePct).toFixed(2)) + "%。重點是，房子的價值其實不只是拿來住，還有機會讓生活輕鬆一點。";
+      if (talk.clause && hasLeft) {
+        benefit += "如果把房子好好整理一下，" + talk.clause + "；手上還可能多出一筆" + ctx.left + "、可以靈活運用的錢。重點是，房子的價值其實不只是拿來住。";
+      } else if (talk.clause) {
+        benefit += "如果把房子好好整理一下，" + talk.clause + "。重點是，房子的價值其實不只是拿來住，還有機會讓生活輕鬆一點。";
       } else {
         benefit += "重點是，房子的價值其實不只是拿來住，還有機會讓每個月過得輕鬆一點。";
       }
@@ -1901,7 +1917,8 @@
         { label: "房貸金額", value: ctx.loan },
         { label: "每月還款", value: ctx.payS }
       ];
-      if (reducePct > 0) cards.push({ label: "月付壓力可少", value: parseFloat(Number(reducePct).toFixed(2)) + "%" });
+      const talk = phoneReduceTalk(reducePct);
+      if (talk.card) cards.push({ label: "月付壓力可少", value: talk.card });
       if (!ctx.insufficient && ctx.leftoverWan > 0) cards.push({ label: "可靈活運用資金", value: ctx.left });
       return (window.McScriptOral && typeof McScriptOral.cards === "function") ? McScriptOral.cards(cards) : cards;
     }
