@@ -31,7 +31,7 @@
     rate: { id: "rate", lab: "房貸利率", min: 0.5, max: 5, step: 0.05, f: function (v) { return pct(v); } },
     divRate: { id: "div-rate", lab: "配息年化報酬率", min: 2, max: 15, step: 0.1, f: function (v) { return pct(v); } },
     divPrin: { id: "div-principal", lab: "配置配息本金", min: 0, max: 1000, step: 10, f: function (v) { return wanNum(v) + " 萬"; }, dynMax: true },
-    ratio: { id: "script-ratio", lab: "FPE 保額比例（目標保障 × %）", min: 10, max: 200, step: 5, f: function (v) { return String(parseFloat(Number(v).toFixed(2))) + "%"; } },
+    ratio: { id: "script-ratio", lab: "FPE 保額比例（目標保障 × %）", min: 0, max: 200, step: 5, f: function (v) { return String(parseFloat(Number(v).toFixed(2))) + "%"; } },
     age: { id: "client-age", lab: "客戶年紀", min: 18, max: 78, step: 1, f: function (v) { return Math.round(v) + " 歲"; } },
     bump: { id: "stress-rate-bump", lab: "假設利率漲幅", min: -1, max: 3, step: 0.25, f: function (v) { return fmtBumpPct(v); } },
     income: { id: "monthly-income", lab: "每月收入", min: 20000, max: 300000, step: 1000, f: function (v) { return yuan(v); }, empty: "未填" },
@@ -267,6 +267,19 @@
       slot(2, "title").innerHTML = "目前配息率<em>無法打平</em>，先調整配置";
       slot(2, "ask").innerHTML = asks(["配息率或貸款金額要不要調整一下，先讓房貸打平？"]);
       slot(2, "viz").innerHTML = '<div class="pv-card pv-empty">打平後才有可靈活運用資金可以搭護城河。請到「配置」頁調高配息率或調整金額。</div>';
+    } else if (m.ratioOff) {
+      slot(2, "title").innerHTML = "這次<em>不配置保額</em>";
+      slot(2, "ask").innerHTML = asks(["這次為什麼先不配置保額？", "可靈活運用資金" + leftS + "會全部投入配息嗎？"]);
+      var segs3off = [{ v: m.needWan, c: C.blue, l: "打平房貸配置", t: needS }, { v: m.cashWan, c: C.green, l: "剩餘投入配息", t: "約 " + wan(m.cashWan) }];
+      slot(2, "viz").innerHTML =
+        '<div class="pv-card"><h3>不配置保額</h3><div class="pv-stats two">' +
+        stat("FPE 兩年總繳", "不配置保額", "") +
+        stat("實際保障", "0", "萬") +
+        stat("剩餘投入配息", wanNum(m.cashWan), "萬", "hl") +
+        (m.ageInRange ? stat("壽險倍數（僅供參考）", fmtMult(m.mult), "倍") : stat("壽險倍數", "—", "")) +
+        '</div><p class="cap">比例設為 0，不從可靈活運用資金扣 FPE，剩餘資金全部投入配息。倍數依年齡、性別自動帶入，僅供參考，未規劃保單。</p></div>' +
+        '<div class="pv-card"><h3>' + esc(loanS) + ' 怎麼分</h3><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:center">' +
+        donut(segs3off, loanS, "可貸金額") + legend(segs3off) + "</div></div>";
     } else {
       slot(2, "title").innerHTML = m.ageInRange
         ? "兩年總繳 <em>" + esc(wan(m.protectWan)) + "</em>，<br>第 6 年約 <em>" + esc(wan(m.coverWan)) + "</em> 壽險保障"
@@ -314,7 +327,7 @@
       slot(3, "viz").innerHTML =
         '<div class="pv-card"><div class="pv-stats two">' +
         stat("① 靠配息付房貸，不用自己掏錢", wanNum(m.needWan), "萬配置") +
-        stat("② 壽險保障護城河", m.ageInRange ? wanNum(m.coverWan) : "—", m.ageInRange ? "萬" : "") +
+        stat("② 壽險保障護城河", m.ratioOff ? "不配置保額" : (m.ageInRange ? wanNum(m.coverWan) : "—"), (m.ratioOff || !m.ageInRange) ? "" : "萬") +
         stat("③ 多出的配息金流／月", yuanShort(m.cashMonthYuan), "元", "hl") +
         (isFinite(m.monthAt65Yuan) ? stat("65 歲每月配息推估", yuanShort(m.monthAt65Yuan), "元", "ok") : "") +
         "</div></div>" +
