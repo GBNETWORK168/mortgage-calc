@@ -164,12 +164,12 @@
     PAGES.map(function (p, i) {
       return '<section class="pv-page" data-page="' + i + '"><p class="pv-step">STEP ' + (i + 1) + "・" + p.tab + '</p><h2 class="pv-title" data-slot="title"></h2>' +
         '<div class="pv-ask" data-slot="ask"></div><div class="pv-grid"><div data-slot="viz"></div>' + ctrlCard(expandSliders(p.sliders)) + "</div>" +
-        '<details class="pv-cue"><summary>業務提詞（客戶畫面可收起）</summary><div class="cue-tools"><label class="oral-switch" title="話術改用好念的整數與短句；畫面數字仍為精確數字"><input type="checkbox" data-pv-oral><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></div><div class="cue-b" data-slot="cue"></div></details></section>';
+        '<details class="pv-cue"><summary>補充說明</summary><div class="cue-tools"><label class="oral-switch" title="改用好念的整數與短句；畫面數字仍為精確數字"><input type="checkbox" data-pv-oral><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></div><div class="cue-b" data-slot="cue"></div></details></section>';
     }).join("") +
     '<p class="pv-disc">利率、配息率與壓力測試皆為試算假設，非任何商品之保證報酬；配息不保證且可能來自本金，未計淨值與匯率波動。FPE 倍數與解約金依中分紅假設，紅利非保證。實際貸款成數與利率依銀行核貸結果。</p></main>' +
     '<footer class="pv-foot"><button type="button" class="pv-btn ghost" id="pv-prev">‹ 上一步</button><div class="pv-dots" id="pv-dots">' +
     PAGES.map(function () { return "<span></span>"; }).join("") + '</div><button type="button" class="pv-btn primary" id="pv-next">下一步 ›</button></footer>';
-  document.body.appendChild(root);
+  if (window.PvOverlay) PvOverlay.attach(root); else document.body.appendChild(root);
 
   var cur = 0, snapshot = null, dragging = null;
   function slot(i, name) { return root.querySelector('.pv-page[data-page="' + i + '"] [data-slot="' + name + '"]'); }
@@ -187,7 +187,7 @@
   }
   function findSec(secs, prefix) { for (var k in secs) if (k.indexOf(prefix) === 0) return { name: k, parts: secs[k] }; return null; }
   function cueHtml(parts) {
-    if (!parts || !parts.length) return "<p>（此情境沒有對應話術）</p>";
+    if (!parts || !parts.length) return "<p>（此情境沒有對應說明）</p>";
     return parts.map(function (p) {
       if (p.sec) return '<p class="sec">' + esc(p.sec) + "</p>";
       if (p.step) return '<p class="stp"><span class="n">' + esc(p.step) + "</span>" + esc(p.text) + "</p>";
@@ -423,15 +423,17 @@
     var nx = document.getElementById("pv-next");
     nx.textContent = cur === PAGES.length - 1 ? "回到試算" : "下一步 ›";
     document.getElementById("pv-stage").scrollTop = 0;
-    var tab = root.querySelectorAll(".pv-tab")[cur]; if (tab && tab.scrollIntoView) try { tab.scrollIntoView({ block: "nearest", inline: "center" }); } catch (err) {}
+    var tab = root.querySelectorAll(".pv-tab")[cur]; if (tab && window.PvOverlay && PvOverlay.scrollTab) PvOverlay.scrollTab(tab);
   }
 
   var SNAP_IDS = ["amount", "rate", "years", "div-rate", "div-principal", "script-ratio", "script-target", "client-age", "client-gender", "stress-rate-bump", "stress-div-rate"];
   function open() {
     snapshot = { v: {}, pfl: (typeof principalFollowsLoan !== "undefined") ? principalFollowsLoan : true, tfl: (typeof targetFollowsLoan !== "undefined") ? targetFollowsLoan : true };
     SNAP_IDS.forEach(function (id) { var el = mainEl(id); if (el) snapshot.v[id] = el.value; });
+    if (window.PvOverlay) { PvOverlay.attach(root); PvOverlay.clearExport(root); }
     root.hidden = false;
-    document.documentElement.classList.add("pv-lock");
+    if (window.PvOverlay) { PvOverlay.lock(); PvOverlay.bindFit(); PvOverlay.fit(); }
+    else document.documentElement.classList.add("pv-lock");
     try { history.pushState({ pv: 1 }, "", location.pathname + location.search + "#present"); } catch (err) {}
     show(0);
     render();
@@ -439,7 +441,8 @@
   function close(fromPop) {
     if (root.hidden) return;
     root.hidden = true; dragging = null;
-    document.documentElement.classList.remove("pv-lock");
+    if (window.PvOverlay) { PvOverlay.unbindFit(); PvOverlay.unlock(); }
+    else document.documentElement.classList.remove("pv-lock");
     if (!fromPop && history.state && history.state.pv) { try { history.back(); } catch (err) {} }
     if (window.McInputs && McInputs.save) McInputs.save();
     toast("已把互動版的數字帶回試算頁");

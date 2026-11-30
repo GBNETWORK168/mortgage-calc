@@ -1,6 +1,8 @@
 /* 互動版畫面（給客戶看的全螢幕引導式展示）— 淡藍系，沿用主頁配色 */
-html.pv-lock, html.pv-lock body { overflow: hidden !important; }
+html.pv-lock, html.pv-lock body { overflow: hidden !important; overscroll-behavior: none !important; }
+html.pv-lock body { position: fixed !important; width: 100% !important; right: 0 !important; }
 .pv { position: fixed; inset: 0; z-index: 2147482000; display: flex; flex-direction: column;
+  overflow: hidden; max-width: 100%; width: 100%; height: 100%; height: 100dvh;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #14324A;
   background: radial-gradient(900px 420px at 85% -80px, rgba(167,214,240,.6) 0%, transparent 70%),
               radial-gradient(700px 380px at 0% 60px, rgba(196,226,244,.75) 0%, transparent 65%),
@@ -24,13 +26,13 @@ html.pv-lock, html.pv-lock body { overflow: hidden !important; }
 .pv-btn.primary { background: linear-gradient(180deg, #2B86C4, #0E4E7A); color: #fff; box-shadow: 0 6px 16px rgba(14,78,122,.22); }
 .pv-btn.ghost { background: #fff; color: #1A73B0; border: 1px solid #B7D8EE; }
 .pv-btn:disabled { opacity: .45; cursor: default; }
-.pv-stage { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 18px 8px; }
-.pv-page { max-width: 1180px; margin: 0 auto; display: none; }
+.pv-stage { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 18px 8px; }
+.pv-page { max-width: 1180px; width: 100%; margin: 0 auto; display: none; overflow-x: hidden; }
 .pv-page.on { display: block; animation: pvIn .28s ease-out; }
 @keyframes pvIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .pv-step { margin: 0 0 4px; color: #2B86C4; font-weight: 700; letter-spacing: .18em; font-size: .95rem; }
 .pv-title { margin: 0; font-family: "Noto Serif TC", "Noto Sans TC", serif; color: #0A3656; font-weight: 700;
-  font-size: clamp(1.7rem, 4.4vw, 3rem); line-height: 1.25; letter-spacing: .04em; }
+  font-size: clamp(1.7rem, 4.4vw, 3rem); line-height: 1.25; letter-spacing: .04em; overflow-wrap: break-word; }
 .pv-title em { font-style: normal; color: #1A73B0; }
 .pv-ask { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 4px; }
 .pv-q { display: flex; align-items: flex-start; gap: 10px; background: #fff; border: 1px solid #CDE3F0; border-left: 5px solid #2B86C4;
@@ -120,7 +122,7 @@ html.pv-lock, html.pv-lock body { overflow: hidden !important; }
 }
 @media print { .pv { display: none !important; } }
 
-/* 匯出互動版 PDF：固定桌機版面，隱藏操作鈕，提詞保持收合（不改畫面試算數字） */
+/* 匯出互動版 PDF：固定桌機版面，隱藏操作鈕，補充說明保持收合（不改畫面試算數字） */
 .pv.pv-export {
   position: fixed !important;
   inset: auto !important;

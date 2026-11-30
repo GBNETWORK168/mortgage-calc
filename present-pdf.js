@@ -2,6 +2,123 @@
 (function () {
   "use strict";
 
+  /* 共用：鎖定背景捲動、把全螢幕框對齊 visualViewport（避免放大或捲動後畫面被切到左上），
+     並在開啟時清掉 PDF 匯出留下的固定寬高。 */
+  var savedScroll = null;
+  var fitBound = false;
+
+  function pvRoot() { return document.getElementById("pv"); }
+
+  function lockScroll() {
+    if (!savedScroll) savedScroll = { x: window.scrollX || 0, y: window.scrollY || 0 };
+    document.body.style.top = "-" + savedScroll.y + "px";
+    document.body.style.left = "-" + savedScroll.x + "px";
+    document.documentElement.classList.add("pv-lock");
+  }
+
+  function unlockScroll() {
+    document.documentElement.classList.remove("pv-lock");
+    document.body.style.top = "";
+    document.body.style.left = "";
+    var pos = savedScroll;
+    savedScroll = null;
+    if (!pos) return;
+    var tries = 0;
+    var restore = function () { window.scrollTo(pos.x, pos.y); };
+    restore();
+    var tick = function () {
+      restore();
+      if (++tries < 8) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.addEventListener("popstate", restore, { once: true });
+    setTimeout(restore, 0);
+    setTimeout(restore, 60);
+  }
+
+  function clearExportStyles(root) {
+    root = root || pvRoot();
+    if (!root) return;
+    root.classList.remove("pv-export");
+    root.style.width = "";
+    root.style.height = "";
+    root.style.top = "";
+    root.style.left = "";
+    root.style.right = "";
+    root.style.bottom = "";
+  }
+
+  function fitOverlay() {
+    var root = pvRoot();
+    if (!root || root.hidden || root.classList.contains("pv-export")) return;
+    var vv = window.visualViewport;
+    if (!vv) return;
+    root.style.position = "fixed";
+    root.style.top = vv.offsetTop + "px";
+    root.style.left = vv.offsetLeft + "px";
+    root.style.right = "auto";
+    root.style.bottom = "auto";
+    root.style.width = vv.width + "px";
+    root.style.height = vv.height + "px";
+  }
+
+  function bindFit() {
+    if (fitBound) return;
+    fitBound = true;
+    var vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener("resize", fitOverlay);
+      vv.addEventListener("scroll", fitOverlay);
+    }
+    window.addEventListener("resize", fitOverlay);
+    fitOverlay();
+  }
+
+  function unbindFit() {
+    if (!fitBound) return;
+    fitBound = false;
+    var vv = window.visualViewport;
+    if (vv) {
+      vv.removeEventListener("resize", fitOverlay);
+      vv.removeEventListener("scroll", fitOverlay);
+    }
+    window.removeEventListener("resize", fitOverlay);
+    var root = pvRoot();
+    if (root && !root.classList.contains("pv-export")) {
+      root.style.top = "";
+      root.style.left = "";
+      root.style.right = "";
+      root.style.bottom = "";
+      root.style.width = "";
+      root.style.height = "";
+    }
+  }
+
+  function attachOverlay(root) {
+    if (root && root.parentNode !== document.documentElement) {
+      document.documentElement.appendChild(root);
+    }
+  }
+
+  function scrollTab(tab) {
+    var tabs = tab && tab.parentElement;
+    if (!tab || !tabs || !tabs.classList.contains("pv-tabs")) return;
+    var tr = tab.getBoundingClientRect();
+    var cr = tabs.getBoundingClientRect();
+    tabs.scrollLeft += (tr.left + tr.width / 2) - (cr.left + cr.width / 2);
+  }
+
+  window.PvOverlay = {
+    lock: lockScroll,
+    unlock: unlockScroll,
+    fit: fitOverlay,
+    bindFit: bindFit,
+    unbindFit: unbindFit,
+    attach: attachOverlay,
+    clearExport: clearExportStyles,
+    scrollTab: scrollTab
+  };
+
   var CAP_W = 1440;
   var MIN_H = 900;
 
@@ -109,15 +226,22 @@
 
       if (!wasOpen) {
         root.hidden = false;
-        document.documentElement.classList.add("pv-lock");
+        if (window.PvOverlay) PvOverlay.attach(root);
+        if (window.PvOverlay) PvOverlay.lock();
+        else document.documentElement.classList.add("pv-lock");
         addedLock = true;
         if (typeof window.McPresentRefresh === "function") window.McPresentRefresh();
       }
+      if (window.PvOverlay) PvOverlay.unbindFit();
 
       root.classList.add("pv-export");
       closeCues(root);
       root.style.width = CAP_W + "px";
       root.style.height = MIN_H + "px";
+      root.style.top = "0";
+      root.style.left = "0";
+      root.style.right = "auto";
+      root.style.bottom = "auto";
       await nextFrame();
 
       var n = pageCount(root);
@@ -193,11 +317,19 @@
       root.classList.remove("pv-export");
       root.style.width = "";
       root.style.height = "";
+      root.style.top = "";
+      root.style.left = "";
+      root.style.right = "";
+      root.style.bottom = "";
       if (wasOpen) {
         api.show(prev);
+        if (window.PvOverlay) { PvOverlay.bindFit(); PvOverlay.fit(); }
       } else {
         root.hidden = true;
-        if (addedLock) document.documentElement.classList.remove("pv-lock");
+        if (addedLock) {
+          if (window.PvOverlay) PvOverlay.unlock();
+          else document.documentElement.classList.remove("pv-lock");
+        }
       }
     }
   }
