@@ -257,11 +257,13 @@
         await nextFrame();
         heights.push(measureHeight(root));
       }
+      /* 各頁用同一擷取高度，避免 PDF 頁面比例與白邊不一致 */
+      var H = MIN_H;
+      for (i = 0; i < heights.length; i++) if (heights[i] > H) H = heights[i];
 
       var jpegs = [];
       for (i = 0; i < n; i++) {
         (function () { /* keep loop vars block-scoped for onclone */ })();
-        var H = heights[i];
         api.show(i);
         closeCues(root);
         var stage = root.querySelector(".pv-stage");
@@ -303,7 +305,13 @@
         jpegs.push(await ScriptPdf.canvasToJpeg(canvas, 0.92));
       }
 
-      await ScriptPdf.downloadImages({ jpegs: jpegs, fileStem: stem });
+      await ScriptPdf.downloadImages({
+        jpegs: jpegs,
+        fileStem: stem,
+        pageWidth: 1440,
+        pageHeight: 810,
+        background: [238 / 255, 247 / 255, 252 / 255]
+      });
       setBtnState(buttons, "已下載", true);
       setTimeout(function () {
         buttons.forEach(function (b) { restoreLabel(b); b.classList.remove("copied"); b.disabled = false; });

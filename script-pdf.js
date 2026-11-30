@@ -367,6 +367,18 @@
     return { w: "595.28", h: "841.89" };
   }
 
+  function pdfNum(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "0";
+    var s = (Math.round(n * 10000) / 10000).toString();
+    return s;
+  }
+
+  function containBox(imgW, imgH, pageW, pageH) {
+    var s = Math.min(pageW / imgW, pageH / imgH);
+    var w = imgW * s, h = imgH * s;
+    return { w: w, h: h, x: (pageW - w) / 2, y: (pageH - h) / 2 };
+  }
+
   function buildPdf(jpegs, boxes) {
     var b0 = boxOf(boxes, 0);
     var W = b0.w, H = b0.h;
@@ -396,7 +408,9 @@
     var pagesId = 2;
     var catalogId = 1;
 
-    obj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    /* 單頁檢視：/PageLayout /SinglePage（等同 jsPDF setDisplayMode 的 layout 'single'）。
+       /OpenAction Fit 讓開啟時整頁鋪滿視窗（等同 zoom 'fullpage'）。不設 /PageMode /FullScreen，以免用 Acrobat 打開就被逼進全螢幕。 */
+    obj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R /PageLayout /SinglePage /OpenAction [" + pageObj[0] + " 0 R /Fit] >>\nendobj\n");
     var kids = pageObj.map(function (id) { return id + " 0 R"; }).join(" ");
     obj("2 0 obj\n<< /Type /Pages /Kids [" + kids + "] /Count " + nPages + " >>\nendobj\n");
 
@@ -409,7 +423,18 @@
       push(header);
       push(jpg.bytes);
       push("\nendstream\nendobj\n");
-      var content = "q\n" + box.w + " 0 0 " + box.h + " 0 0 cm\n/Im" + i + " Do\nQ\n";
+      var placed = box;
+      if (box.fit && jpegs[i].w && jpegs[i].h) {
+        var c = containBox(jpegs[i].w, jpegs[i].h, +box.w, +box.h);
+        placed = { w: pdfNum(c.w), h: pdfNum(c.h), x: pdfNum(c.x), y: pdfNum(c.y) };
+      } else {
+        placed = { w: box.w, h: box.h, x: "0", y: "0" };
+      }
+      var content = "";
+      if (box.bg && box.bg.length === 3) {
+        content += "q\n" + box.bg.map(pdfNum).join(" ") + " rg\n0 0 " + box.w + " " + box.h + " re f\nQ\n";
+      }
+      content += "q\n" + placed.w + " 0 0 " + placed.h + " " + placed.x + " " + placed.y + " cm\n/Im" + i + " Do\nQ\n";
       obj(contentObj[i] + " 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
     }
 
@@ -535,10 +560,20 @@
       btn.textContent = "產出中…";
     }
     try {
-      var widthPt = opts.pageWidth || 1080;
-      var boxes = jpegs.map(function (j) {
-        return { w: widthPt, h: +(widthPt * j.h / j.w).toFixed(2) };
-      });
+      var widthPt = opts.pageWidth || 1440;
+      var heightPt = opts.pageHeight || 0;
+      var boxes;
+      if (heightPt) {
+        /* 各頁同一 MediaBox（預設橫向 16:9），圖依比例置中放入，背景同畫面底色，避免白邊大小不一 */
+        var bg = opts.background || [238 / 255, 247 / 255, 252 / 255];
+        boxes = jpegs.map(function () {
+          return { w: widthPt, h: heightPt, fit: true, bg: bg };
+        });
+      } else {
+        boxes = jpegs.map(function (j) {
+          return { w: widthPt, h: +(widthPt * j.h / j.w).toFixed(2) };
+        });
+      }
       var pdf = buildPdf(jpegs, boxes);
       var filename = (opts.fileStem || "互動版") + "_" + todayYMD() + ".pdf";
       var blob = new Blob([pdf], { type: "application/pdf" });
