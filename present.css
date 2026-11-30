@@ -54,7 +54,7 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 .pv-stat.hl .k, .pv-stat.hl .v, .pv-stat.hl .v small { color: #fff; }
 .pv-stat.ok { background: #E5F6EE; border-color: #BFE6D2; } .pv-stat.ok .v { color: #146C45; }
 .pv-stat.warn { background: #FDECEC; border-color: #F5C9C9; } .pv-stat.warn .v { color: #9B2C2C; }
-.pv-svg { width: 100%; height: auto; display: block; }
+.pv-svg { width: 100%; height: auto; display: block; overflow: visible; }
 .pv-svg text { font-family: "Noto Sans TC", "PingFang TC", sans-serif; }
 .pv-ctrl .pv-card { position: sticky; top: 0; }
 .pv-sl { padding: 10px 0 12px; border-bottom: 1px dashed #D4EBF7; }
@@ -129,9 +129,16 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
   left: 0 !important;
   top: 0 !important;
   width: 1440px !important;
+  height: 810px !important;
+  max-width: 1440px !important;
+  overflow: hidden !important;
   z-index: 2147483000;
   display: flex !important;
   flex-direction: column !important;
+}
+.pv.pv-export .pv-export-scale {
+  width: 100%;
+  transform-origin: top center;
 }
 .pv.pv-export .pv-brand { display: block !important; }
 .pv.pv-export .pv-top {
@@ -148,7 +155,7 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 }
 .pv.pv-export .pv-tab { padding: 7px 14px !important; font-size: .98rem !important; }
 .pv.pv-export .pv-actions { visibility: hidden !important; }
-.pv.pv-export .pv-stage { padding: 18px 18px 8px !important; overflow: hidden !important; }
+.pv.pv-export .pv-stage { padding: 18px 18px 8px !important; overflow: hidden !important; flex: 1 1 auto !important; min-height: 0 !important; }
 .pv.pv-export .pv-grid { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr) !important; }
 .pv.pv-export .pv-ctrl .pv-card { position: sticky !important; top: 0 !important; }
 .pv.pv-export .pv-card { padding: 16px 18px !important; }

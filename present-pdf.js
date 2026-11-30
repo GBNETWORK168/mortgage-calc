@@ -39,6 +39,7 @@
   function clearExportStyles(root) {
     root = root || pvRoot();
     if (!root) return;
+    unwrapExportScale(root);
     root.classList.remove("pv-export");
     root.style.width = "";
     root.style.height = "";
@@ -120,7 +121,8 @@
   };
 
   var CAP_W = 1440;
-  var MIN_H = 900;
+  var CAP_H = 810;
+  var MIN_H = 810;
 
   function pageCount(root) {
     return root.querySelectorAll(".pv-page").length;
@@ -149,6 +151,37 @@
       el.hidden = false;
       el.style.display = "";
     });
+  }
+
+  function unwrapExportScale(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll(".pv-stage").forEach(function (stage) {
+      var sc = stage.querySelector(":scope > .pv-export-scale");
+      if (!sc) return;
+      while (sc.firstChild) stage.insertBefore(sc.firstChild, sc);
+      stage.removeChild(sc);
+    });
+  }
+
+  /* 在 1440×810 視窗裡排版；內容超過高度就整塊等比縮小，絕不拉伸。 */
+  function fitExportScale(root) {
+    unwrapExportScale(root);
+    var stage = root.querySelector(".pv-stage");
+    if (!stage) return 1;
+    stage.scrollTop = 0;
+    var needed = stage.scrollHeight;
+    var avail = stage.clientHeight;
+    if (avail <= 0 || needed <= avail + 2) return 1;
+    var s = avail / needed;
+    var sc = document.createElement("div");
+    sc.className = "pv-export-scale";
+    while (stage.firstChild) sc.appendChild(stage.firstChild);
+    stage.appendChild(sc);
+    sc.style.transform = "scale(" + s + ")";
+    sc.style.transformOrigin = "top center";
+    sc.style.width = "100%";
+    sc.style.marginBottom = ((s - 1) * needed) + "px";
+    return s;
   }
 
   function measureHeight(root) {
@@ -237,7 +270,7 @@
       root.classList.add("pv-export");
       closeCues(root);
       root.style.width = CAP_W + "px";
-      root.style.height = MIN_H + "px";
+      root.style.height = CAP_H + "px";
       root.style.top = "0";
       root.style.left = "0";
       root.style.right = "auto";
@@ -246,62 +279,60 @@
 
       var n = pageCount(root);
       if (!n) throw new Error("沒有互動版頁面可匯出");
-      var heights = [];
+
+      var jpegs = [];
       var i;
       for (i = 0; i < n; i++) {
         api.show(i);
         closeCues(root);
-        var stage0 = root.querySelector(".pv-stage");
-        if (stage0) stage0.scrollTop = 0;
-        root.style.height = MIN_H + "px";
-        await nextFrame();
-        heights.push(measureHeight(root));
-      }
-      /* 各頁用同一擷取高度，避免 PDF 頁面比例與白邊不一致 */
-      var H = MIN_H;
-      for (i = 0; i < heights.length; i++) if (heights[i] > H) H = heights[i];
-
-      var jpegs = [];
-      for (i = 0; i < n; i++) {
-        (function () { /* keep loop vars block-scoped for onclone */ })();
-        api.show(i);
-        closeCues(root);
+        unwrapExportScale(root);
         var stage = root.querySelector(".pv-stage");
         if (stage) stage.scrollTop = 0;
         root.style.width = CAP_W + "px";
-        root.style.height = H + "px";
+        root.style.height = CAP_H + "px";
+        await nextFrame();
+        fitExportScale(root);
         await wait(80);
         var canvas = await window.html2canvas(root, {
           scale: 2,
           useCORS: true,
           backgroundColor: "#EEF7FC",
           width: CAP_W,
-          height: H,
+          height: CAP_H,
           windowWidth: CAP_W,
-          windowHeight: H,
+          windowHeight: CAP_H,
           scrollX: 0,
           scrollY: 0,
           logging: false,
-          onclone: (function (capW, capH) {
-            return function (doc) {
-              var pv = doc.getElementById("pv");
-              if (!pv) return;
-              pv.hidden = false;
-              pv.removeAttribute("hidden");
-              pv.classList.add("pv-export");
-              pv.style.width = capW + "px";
-              pv.style.height = capH + "px";
-              pv.style.display = "flex";
-              pv.querySelectorAll("details.pv-cue").forEach(function (d) { d.open = false; });
-              pv.querySelectorAll(".pv-cue .cue-b, .pv-cue .cue-tools").forEach(function (el) {
-                el.hidden = true;
-                el.style.display = "none";
-              });
-              var st = pv.querySelector(".pv-stage");
-              if (st) st.scrollTop = 0;
-            };
-          })(CAP_W, H)
+          onclone: function (doc) {
+            var pv = doc.getElementById("pv");
+            if (!pv) return;
+            pv.hidden = false;
+            pv.removeAttribute("hidden");
+            pv.classList.add("pv-export");
+            pv.style.width = CAP_W + "px";
+            pv.style.height = CAP_H + "px";
+            pv.style.display = "flex";
+            pv.querySelectorAll("details.pv-cue").forEach(function (d) { d.open = false; });
+            pv.querySelectorAll(".pv-cue .cue-b, .pv-cue .cue-tools").forEach(function (el) {
+              el.hidden = true;
+              el.style.display = "none";
+            });
+            var st = pv.querySelector(".pv-stage");
+            if (st) st.scrollTop = 0;
+            var src = document.querySelector("#pv .pv-export-scale");
+            var dst = pv.querySelector(".pv-export-scale");
+            if (src && dst) {
+              dst.style.transform = src.style.transform;
+              dst.style.transformOrigin = src.style.transformOrigin;
+              dst.style.width = src.style.width;
+              dst.style.marginBottom = src.style.marginBottom;
+            }
+          }
         });
+        if (Math.abs(canvas.width / canvas.height - CAP_W / CAP_H) > 0.02) {
+          console.warn("export canvas aspect", canvas.width, canvas.height);
+        }
         jpegs.push(await ScriptPdf.canvasToJpeg(canvas, 0.92));
       }
 
@@ -322,6 +353,7 @@
       alert("PDF 產出失敗，請再試一次。");
     } finally {
       restoreCues(root);
+      unwrapExportScale(root);
       root.classList.remove("pv-export");
       root.style.width = "";
       root.style.height = "";

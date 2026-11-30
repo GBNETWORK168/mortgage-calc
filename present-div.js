@@ -31,7 +31,7 @@
   var SL = {
     principal: { id: "principal", lab: "投入本金", min: 1, max: 500, step: 1, f: function (v) { return wanNum(v) + " 萬"; } },
     rate: { id: "rate", lab: "每年配息率", min: 0, max: 15, step: 0.5, f: function (v) { return pct(v); } },
-    age: { id: "age", lab: "起始年紀", min: 18, max: 65, step: 1, f: function (v) { return Math.round(v) + " 歲"; } },
+    age: { id: "age", lab: "起始年紀", min: 1, max: 65, step: 1, f: function (v) { return Math.round(v) + " 歲"; } },
     fee: { id: "fee", lab: "回存手續費", min: 0, max: 10, step: 0.5, f: function (v) { return pct(v); } }
   };
   function sliderHtml(key) {
@@ -92,6 +92,59 @@
     s += '<text x="' + x0 + '" y="20" font-size="17" fill="' + C.muted + '">' + esc(label) + "</text>";
     return s + "</svg>";
   }
+
+  function estimateTextW(str, fs) {
+    var w = 0, i, ch, code;
+    for (i = 0; i < str.length; i++) {
+      ch = str.charAt(i);
+      code = str.charCodeAt(i);
+      w += (code > 127 || ch === "≥" || ch === "≤") ? fs : fs * 0.58;
+    }
+    return w;
+  }
+  function splitMarkLab(lab) {
+    var idx = lab.indexOf("≥");
+    if (idx < 0) idx = lab.indexOf(">");
+    if (idx > 0) return [lab.slice(0, idx).trim(), lab.slice(idx).trim()];
+    var mid = Math.ceil(lab.length / 2);
+    return [lab.slice(0, mid), lab.slice(mid)];
+  }
+  /* 標示字依虛線左右空間對齊，縮字或換行，保持在繪圖區內且文字完整。 */
+  function markLabSvg(mx, lab, W, L, R, T) {
+    if (!lab) return "";
+    var gap = 6, minX = L + 2, maxX = W - R - 2;
+    if (maxX - minX < 40) { minX = 4; maxX = W - 4; }
+    var rightSpace = maxX - (mx + gap);
+    var leftSpace = (mx - gap) - minX;
+    function linesW(lines, fs) {
+      var m = 0, i;
+      for (i = 0; i < lines.length; i++) m = Math.max(m, estimateTextW(lines[i], fs));
+      return m;
+    }
+    function tryPlace(lines, fs) {
+      var tw = linesW(lines, fs);
+      if (tw <= rightSpace) return { anchor: "start", x: mx + gap, fs: fs, lines: lines, tw: tw };
+      if (tw <= leftSpace) return { anchor: "end", x: mx - gap, fs: fs, lines: lines, tw: tw };
+      return null;
+    }
+    var placed = null, fs, lines1 = [lab], lines2 = splitMarkLab(lab);
+    for (fs = 15; fs >= 11 && !placed; fs--) placed = tryPlace(lines1, fs);
+    for (fs = 14; fs >= 11 && !placed; fs--) placed = tryPlace(lines2, fs);
+    if (!placed) {
+      var useRight = rightSpace >= leftSpace;
+      var avail = Math.max(8, useRight ? rightSpace : leftSpace);
+      var tw = linesW(lines2, 11);
+      fs = tw > avail ? Math.max(9, 11 * avail / tw) : 11;
+      placed = { anchor: useRight ? "start" : "end", x: useRight ? mx + gap : mx - gap, fs: fs, lines: lines2, tw: linesW(lines2, fs) };
+    }
+    if (placed.anchor === "start" && placed.x + placed.tw > maxX) placed.x = Math.max(minX, maxX - placed.tw);
+    if (placed.anchor === "end" && placed.x - placed.tw < minX) placed.x = Math.min(maxX, minX + placed.tw);
+    var lineH = placed.fs + 3, y0 = T + placed.fs, out = "", i;
+    for (i = 0; i < placed.lines.length; i++) {
+      out += '<text x="' + placed.x.toFixed(1) + '" y="' + (y0 + i * lineH).toFixed(1) + '" text-anchor="' + placed.anchor + '" font-size="' + Number(placed.fs.toFixed(1)) + '" font-weight="700" fill="#9A6B00">' + esc(placed.lines[i]) + "</text>";
+    }
+    return out;
+  }
   function lineChart(xs, series, o) {
     o = o || {};
     var W = 640, H = o.h || 300, L = 64, R = 18, T = 20, B = 44, max = 1;
@@ -110,7 +163,7 @@
     if (o.mark != null && o.mark >= 0) {
       var mx = X(o.mark);
       s += '<line x1="' + mx + '" x2="' + mx + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + C.gold + '" stroke-width="2" stroke-dasharray="6 5"/>';
-      s += '<text x="' + Math.min(mx + 6, W - 180) + '" y="' + (T + 16) + '" font-size="15" font-weight="700" fill="#9A6B00">' + esc(o.markLab || "") + "</text>";
+      s += markLabSvg(mx, o.markLab || "", W, L, R, T);
     }
     series.forEach(function (sr) {
       var d = "", started = false, area = "";

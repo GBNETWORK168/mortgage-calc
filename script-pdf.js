@@ -363,7 +363,9 @@
 
   function boxOf(boxes, i) {
     var b = boxes && boxes[i];
-    if (b && b.w && b.h) return { w: String(b.w), h: String(b.h) };
+    if (b && b.w && b.h) {
+      return { w: String(b.w), h: String(b.h), fit: !!b.fit, bg: b.bg };
+    }
     return { w: "595.28", h: "841.89" };
   }
 
