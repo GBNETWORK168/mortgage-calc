@@ -139,11 +139,12 @@
   function expandSliders(t) { return t.replace(/\{(\w+)\}/g, function (_, k) { return sliderHtml(k); }); }
   var root = document.createElement("div");
   root.className = "pv"; root.id = "pv"; root.hidden = true;
+  root.setAttribute("data-pdf-stem", "小資退休互動版");
   root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "小資退休互動畫面");
   root.innerHTML =
     '<header class="pv-top"><div class="pv-brand">小資也能輕鬆退休</div><nav class="pv-tabs" role="tablist">' +
     PAGES.map(function (p, i) { return '<button type="button" class="pv-tab" role="tab" data-go="' + i + '"><span class="n">' + (i + 1) + "</span>" + p.tab + "</button>"; }).join("") +
-    '</nav><div class="pv-actions"><button type="button" class="pv-btn ghost" id="pv-undo" title="把數字還原成打開互動版之前">還原數字</button><button type="button" class="pv-btn primary" id="pv-close">回到試算</button></div></header>' +
+    '</nav><div class="pv-actions"><button type="button" class="pv-btn ghost" id="pv-download" title="把目前每一頁匯出成 PDF，帶入當場調整後的數字">下載 PDF</button><button type="button" class="pv-btn ghost" id="pv-undo" title="把數字還原成打開互動版之前">還原數字</button><button type="button" class="pv-btn primary" id="pv-close">回到試算</button></div></header>' +
     '<main class="pv-stage" id="pv-stage">' +
     PAGES.map(function (p, i) {
       return '<section class="pv-page" data-page="' + i + '"><p class="pv-step">STEP ' + (i + 1) + "・" + p.tab + '</p><h2 class="pv-title" data-slot="title"></h2>' +
@@ -363,6 +364,13 @@
     if (e.key === "ArrowLeft" || e.key === "PageUp") show(cur - 1);
   });
 
+  function exportPdf(btn) {
+    if (!window.PresentPdf) return;
+    return PresentPdf.download({ fileStem: root.getAttribute("data-pdf-stem") || "小資退休互動版" }, btn);
+  }
+  var pvDl = document.getElementById("pv-download");
+  if (pvDl) pvDl.addEventListener("click", function () { exportPdf(this); });
+
   window.McPresentRefresh = render;
-  window.McPresent = { open: open, close: close, show: show };
+  window.McPresent = { open: open, close: close, show: show, exportPdf: exportPdf };
 })();

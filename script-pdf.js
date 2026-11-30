@@ -361,8 +361,15 @@
     return out;
   }
 
-  function buildPdf(jpegs) {
-    var W = "595.28", H = "841.89";
+  function boxOf(boxes, i) {
+    var b = boxes && boxes[i];
+    if (b && b.w && b.h) return { w: String(b.w), h: String(b.h) };
+    return { w: "595.28", h: "841.89" };
+  }
+
+  function buildPdf(jpegs, boxes) {
+    var b0 = boxOf(boxes, 0);
+    var W = b0.w, H = b0.h;
     var parts = [];
     var xref = [0];
     var pos = 0;
@@ -394,14 +401,15 @@
     obj("2 0 obj\n<< /Type /Pages /Kids [" + kids + "] /Count " + nPages + " >>\nendobj\n");
 
     for (i = 0; i < nPages; i++) {
-      obj(pageObj[i] + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im" + i + " " + imgObj[i] + " 0 R >> >> /Contents " + contentObj[i] + " 0 R >>\nendobj\n");
+      var box = boxOf(boxes, i);
+      obj(pageObj[i] + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + box.w + " " + box.h + "] /Resources << /XObject << /Im" + i + " " + imgObj[i] + " 0 R >> >> /Contents " + contentObj[i] + " 0 R >>\nendobj\n");
       var jpg = jpegs[i];
       var header = imgObj[i] + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + jpg.w + " /Height " + jpg.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.bytes.length + " >>\nstream\n";
       xref.push(pos);
       push(header);
       push(jpg.bytes);
       push("\nendstream\nendobj\n");
-      var content = "q\n" + W + " 0 0 " + H + " 0 0 cm\n/Im" + i + " Do\nQ\n";
+      var content = "q\n" + box.w + " 0 0 " + box.h + " 0 0 cm\n/Im" + i + " Do\nQ\n";
       obj(contentObj[i] + " 0 obj\n<< /Length " + content.length + " >>\nstream\n" + content + "endstream\nendobj\n");
     }
 
@@ -518,5 +526,48 @@
     }
   }
 
-  window.ScriptPdf = { download: download, todayYMD: todayYMD };
+  async function downloadImages(opts, btn) {
+    var jpegs = opts && opts.jpegs;
+    if (!jpegs || !jpegs.length) return;
+    var label = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "產出中…";
+    }
+    try {
+      var widthPt = opts.pageWidth || 1080;
+      var boxes = jpegs.map(function (j) {
+        return { w: widthPt, h: +(widthPt * j.h / j.w).toFixed(2) };
+      });
+      var pdf = buildPdf(jpegs, boxes);
+      var filename = (opts.fileStem || "互動版") + "_" + todayYMD() + ".pdf";
+      var blob = new Blob([pdf], { type: "application/pdf" });
+      await saveBlob(blob, filename);
+      if (btn) {
+        btn.textContent = "已下載";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = label || "下載互動版 PDF";
+          btn.classList.remove("copied");
+          btn.disabled = false;
+        }, 1600);
+      }
+    } catch (err) {
+      console.error(err);
+      if (btn) {
+        btn.textContent = label || "下載互動版 PDF";
+        btn.disabled = false;
+      }
+      throw err;
+    }
+  }
+
+  window.ScriptPdf = {
+    download: download,
+    downloadImages: downloadImages,
+    todayYMD: todayYMD,
+    loadHtml2Canvas: function () { return loadScript("vendor/html2canvas.min.js"); },
+    canvasToJpeg: canvasToJpeg,
+    saveBlob: saveBlob
+  };
 })();

@@ -119,3 +119,45 @@ html.pv-lock, html.pv-lock body { overflow: hidden !important; }
   .pv-q { flex-basis: 100%; }
 }
 @media print { .pv { display: none !important; } }
+
+/* 匯出互動版 PDF：固定桌機版面，隱藏操作鈕，提詞保持收合（不改畫面試算數字） */
+.pv.pv-export {
+  position: fixed !important;
+  inset: auto !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 1440px !important;
+  z-index: 2147483000;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.pv.pv-export .pv-brand { display: block !important; }
+.pv.pv-export .pv-top {
+  padding: 10px 18px !important;
+  gap: 12px !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+}
+.pv.pv-export .pv-tabs {
+  order: 0 !important;
+  flex-basis: auto !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+.pv.pv-export .pv-tab { padding: 7px 14px !important; font-size: .98rem !important; }
+.pv.pv-export .pv-actions { visibility: hidden !important; }
+.pv.pv-export .pv-stage { padding: 18px 18px 8px !important; overflow: hidden !important; }
+.pv.pv-export .pv-grid { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr) !important; }
+.pv.pv-export .pv-ctrl .pv-card { position: sticky !important; top: 0 !important; }
+.pv.pv-export .pv-card { padding: 16px 18px !important; }
+.pv.pv-export .pv-q { flex-basis: auto !important; }
+.pv.pv-export .pv-page { animation: none !important; }
+/* vw／clamp 是對瀏覽器視窗，手機匯出時要鎖定成桌機字級，才不會量到較矮、畫出來卻被裁切 */
+.pv.pv-export .pv-title { font-size: 3rem !important; }
+.pv.pv-export .pv-q { font-size: 1.3rem !important; }
+.pv.pv-export .pv-stat .v { font-size: 2.1rem !important; }
+.pv.pv-export .pv-sl-val { font-size: 1.8rem !important; }
+.pv.pv-export .pv-big { font-size: 1.75rem !important; }
+.pv.pv-export .pv-foot .pv-btn { visibility: hidden !important; }
+.pv.pv-export .pv-foot { justify-content: space-between !important; }
+.pv.pv-export details.pv-cue > *:not(summary) { display: none !important; height: 0 !important; overflow: hidden !important; }
