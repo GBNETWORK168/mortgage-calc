@@ -1,7 +1,7 @@
 /* 小資互動版畫面（dividend.html 專用）：給客戶看的全螢幕引導式展示。
    數字全部來自小資頁的試算（window.DIV_MODEL，由 dividend.html 的 updateScript 產生），
    滑桿直接改小資頁欄位並觸發原本的 recalc，兩邊數字永遠一致。
-   分頁依小資話術稿：起點（年輕的時間）→ 滾雪球（每 5 年）→ 65 歲現金流 → 階梯式推進。
+   分頁依小資話術稿：起點（年輕的時間）→ 滾雪球（30／35／40／65 關鍵柱）→ 65 歲現金流 → 階梯式推進。
    圖表小工具與樣式沿用 present.js／present.css 的同一套（此檔不影響 index.html）。 */
 (function () {
   "use strict";
@@ -181,6 +181,38 @@
   }
   function stat(k, v, unit, cls) { return '<div class="pv-stat ' + (cls || "") + '"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + (unit ? "<small>" + esc(unit) + "</small>" : "") + "</div></div>"; }
 
+  /* 滾雪球簡化柱：只留起始、+5、+10、65 歲四根（不足則少畫）。
+     柱高與柱上數字＝當年「每年配息」，柱下＝實際投入本金；65 歲另強調每月配息。
+     用 HTML 柱而非 SVG 文字，避免互動版 PDF 截圖時數字錯位。 */
+  function wanFromYuan(v) { return wanNum(v / 10000) + " 萬"; }
+  function keySnowPoints(m) {
+    var mid = m.mid || [], pts = [];
+    if (mid[0]) pts.push(mid[0]);
+    if (mid[1]) pts.push(mid[1]);
+    if (mid[2]) pts.push(mid[2]);
+    pts.push({ age: 65, balWan: m.at65.balWan, yearly: m.at65.yearly, monthly: m.at65.monthly, is65: true });
+    return pts;
+  }
+  function snowChart(pts, monthly) {
+    var max = 1;
+    pts.forEach(function (p) { if (p.yearly > max) max = p.yearly; });
+    var html = '<div class="pv-snow"><div class="pv-snow-chart">';
+    pts.forEach(function (p, i) {
+      if (i === pts.length - 1 && pts.length > 1 && p.age - pts[i - 1].age > 5) {
+        html += '<div class="pv-snow-gap" aria-hidden="true"><div class="pv-snow-amt pv-snow-ph"></div><div class="pv-snow-track"></div><div class="pv-snow-base"></div><div class="pv-snow-age pv-snow-arrow">→</div><div class="pv-snow-prin pv-snow-ph"></div></div>';
+      }
+      var h = Math.max(6, Math.round(p.yearly / max * 100));
+      var cls = p.is65 ? " pv-snow-col is-65" : " pv-snow-col";
+      html += '<div class="' + cls + '"><div class="pv-snow-amt">' + esc(wanFromYuan(p.yearly)) + '</div>' +
+        '<div class="pv-snow-track"><div class="pv-snow-bar" style="height:' + h + '%"></div></div>' +
+        '<div class="pv-snow-base"></div>' +
+        '<div class="pv-snow-age">' + p.age + " 歲</div>" +
+        '<div class="pv-snow-prin"><span>本金</span> ' + esc(wanNum(p.balWan)) + " 萬</div></div>";
+    });
+    html += '</div><div class="pv-snow-foot"><p class="pv-snow-month">65 歲每月配息 <em>' + esc(yuan(monthly)) + "</em></p></div></div>";
+    return html;
+  }
+
 
   /* ---------- 頁面骨架（依小資話術稿：滾雪球 → 階梯式推進） ---------- */
   var PAGES = [
@@ -270,28 +302,17 @@
       '<p class="pv-big">' + (n > 0 ? "時間站在你這邊：還有 <em>" + n + " 年</em>可以滾雪球" : "從今天開始，每年配 <em>" + esc(yuan(a65.yearly)) + "</em>") + "</p></div>";
     slot(0, "cue").innerHTML = cueHtml(g.sec1, g.intro);
 
-    /* 2 滾雪球：配息不花掉，再滾進本金 */
+    /* 2 滾雪球：少數關鍵年紀柱（起始／+5／+10／65），對齊白板「本金長大、65 歲每月領」 */
     var mid = m.mid;
     if (n > 0 && mid.length) {
-      var m1 = mid[1] || null;
       slot(1, "title").innerHTML = "配息不花掉，<br><em>本金自己長大</em>";
-      slot(1, "ask").innerHTML = asks(m1
-        ? ["這 " + wan(mid[0].fiveSum / 10000) + "配息不花掉，" + m1.age + " 歲時本金會變多少？", "每年配息從 " + yuan(mid[0].yearly) + " 變成多少？"]
-        : ["配息不花掉、滾回本金，65 歲時本金會變多少？", "每年配息會從 " + yuan(mid[0].yearly) + " 變成多少？"]);
-      var xs = m.yearly.map(function (r) { return r.age + "歲"; });
-      var bars = mid.map(function (r) { return { v: r.yearly, c: C.soft, t: yuanShort(r.yearly), l: r.age + " 歲" }; })
-        .concat([{ v: a65.yearly, c: C.green, t: yuanShort(a65.yearly), l: "65 歲" }]);
+      slot(1, "ask").innerHTML = asks(["配息不花掉，本金會怎麼一路長大？", "滾到 65 歲，每個月可以領多少？"]);
       slot(1, "viz").innerHTML =
-        '<div class="pv-card"><h3>實際投入本金：配息滾雪球 vs 放定存</h3>' +
-        lineChart(xs, [{ v: m.yearly.map(function (r) { return r.balWan * 10000; }), c: C.blue, fill: "rgba(26,115,176,.12)" },
-                       { v: m.yearly.map(function (r) { return r.depoWan * 10000; }), c: "#7FA9C6", dash: "8 6", w: 3 }], { xlab: "年紀" }) +
-        keyRow([{ c: C.blue, l: "配息回存滾入本金（" + rateS + "，扣 " + pct(m.feePct) + " 手續費）" }, { c: "#7FA9C6", l: "同本金放定存 " + dPct }]) + "</div>" +
-        '<div class="pv-card"><h3>每 5 年，每年配息（元）</h3>' + vbars(bars, { h: 280 }) +
-        '<p class="pv-big">' + esc(prinS) + " → 65 歲本金 <em>" + esc(wan(a65.balWan)) + "</em></p></div>";
+        '<div class="pv-card"><h3>每年配息</h3>' + snowChart(keySnowPoints(m), a65.monthly) + "</div>";
     } else {
       slot(1, "title").innerHTML = "現在就是 <em>65 歲</em>，直接看現金流";
       slot(1, "ask").innerHTML = asks(["這 " + prinS + "放 " + rateS + " 配息，一年配多少？"]);
-      slot(1, "viz").innerHTML = '<div class="pv-card pv-empty">起始年紀已是 65 歲，沒有滾雪球的年數；把「起始年紀」往前調，就能看到每 5 年的變化。</div>';
+      slot(1, "viz").innerHTML = '<div class="pv-card pv-empty">起始年紀已是 65 歲，沒有滾雪球的年數；把「起始年紀」往前調，就能看到變化。</div>';
     }
     slot(1, "cue").innerHTML = cueHtml(g.sec1, g.walk.length ? g.walk : g.intro.slice(1));
 
