@@ -44,18 +44,21 @@
   /* ---------- 小型 SVG 圖表 ---------- */
   function vbars(items, o) {
     o = o || {};
-    var W = 560, H = o.h || 300, top = 40, bot = 56, n = items.length, gap = W / n;
-    var max = Math.max.apply(null, items.map(function (i) { return i.v; }).concat([1])) * 1.08;
-    var bw = Math.min(110, gap * 0.56), s = '<svg class="pv-svg" viewBox="0 0 ' + W + " " + H + '" role="img">';
-    s += '<line x1="20" x2="' + (W - 20) + '" y1="' + (H - bot) + '" y2="' + (H - bot) + '" stroke="' + C.sky2 + '" stroke-width="2"/>';
-    items.forEach(function (it, i) {
-      var h = Math.max(2, (H - top - bot) * it.v / max), x = gap * i + (gap - bw) / 2, y = H - bot - h;
-      s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="10" fill="' + it.c + '"/>';
-      s += '<text x="' + (x + bw / 2) + '" y="' + (y - 10) + '" text-anchor="middle" font-size="' + (o.fs || (n > 5 ? 15 : 22)) + '" font-weight="700" fill="' + C.dark + '">' + esc(it.t) + "</text>";
-      s += '<text x="' + (x + bw / 2) + '" y="' + (H - bot + 26) + '" text-anchor="middle" font-size="' + (n > 5 ? 15 : 18) + '" font-weight="700" fill="' + C.deep + '">' + esc(it.l) + "</text>";
-      if (it.l2) s += '<text x="' + (x + bw / 2) + '" y="' + (H - bot + 47) + '" text-anchor="middle" font-size="15" fill="' + C.muted + '">' + esc(it.l2) + "</text>";
-    });
-    return s + "</svg>";
+    var n = items.length, max = 1, i, it, h, s;
+    for (i = 0; i < n; i++) if (items[i].v > max) max = items[i].v;
+    /* 柱高區與數字分列：數字固定在柱頂列，不跟柱身重疊，也不依賴 SVG 文字（html2canvas 易錯位）。 */
+    h = Math.max(140, (o.h || 260) - 80);
+    s = '<div class="pv-hbars' + (n > 5 ? " many" : "") + '" data-n="' + n + '" style="--hbh:' + h + 'px">';
+    for (i = 0; i < n; i++) {
+      it = items[i];
+      s += '<div class="pv-hbar">' +
+        '<div class="pv-hbar-val">' + esc(it.t) + "</div>" +
+        '<div class="pv-hbar-track"><div class="pv-hbar-bar" style="height:' + Math.max(6, Math.round(it.v / max * 100)) + "%;background:" + (it.c || C.blue) + '"></div></div>' +
+        '<div class="pv-hbar-lab">' + esc(it.l) + "</div>" +
+        (it.l2 ? '<div class="pv-hbar-lab2">' + esc(it.l2) + "</div>" : "") +
+        "</div>";
+    }
+    return s + "</div>";
   }
   function donut(segs, center, sub) {
     var W = 320, R = 120, r = 74, cx = 160, cy = 150, tot = 0, a0 = -Math.PI / 2, s = '<svg class="pv-svg" viewBox="0 0 ' + W + ' 300" role="img">';
@@ -324,7 +327,7 @@
     slot(2, "viz").innerHTML =
       '<div class="pv-card"><h3>65 歲時</h3><div class="pv-stats">' + stat("實際投入本金", wanNum(a65.balWan), "萬") + stat("每年配息", yuanShort(a65.yearly), "元") + stat("每月配息", yuanShort(a65.monthly), "元", "hl") + "</div>" +
       '<p class="pv-big">長長的坡道（<em>' + n + " 年</em>）＋ 很濕的雪（<em>" + esc(rateS) + "</em> 配息）</p></div>" +
-      '<div class="pv-card"><h3>每月配息一路長大（元）</h3>' + vbars(mb, { h: 280 }) + "</div>";
+      '<div class="pv-card"><h3>每月配息一路長大（元）</h3>' + vbars(mb, { h: 200 }) + "</div>";
     slot(2, "cue").innerHTML = cueHtml(g.sec1, g.peak);
 
     /* 4 下一步：階梯式推進 */

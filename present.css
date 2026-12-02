@@ -239,3 +239,36 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 .pv.pv-export .pv-snow-track { height: 220px !important; }
 .pv.pv-export .pv-snow-gap { flex-basis: 36px !important; min-width: 28px !important; }
 .pv.pv-export .pv-snow-foot { justify-content: flex-end !important; }
+
+/* HTML 直柱：數字固定在柱頂列，避免 SVG 文字在畫面／PDF 被柱身擋住或錯位 */
+.pv-hbars { display: flex; align-items: stretch; gap: 4px; width: 100%; min-width: 0; }
+.pv-hbar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pv-hbar-val {
+  font-weight: 700; font-variant-numeric: tabular-nums; color: #0A3656;
+  font-size: clamp(0.95rem, 1.8vw, 1.35rem); line-height: 1.15;
+  min-height: 1.25em; margin: 0 0 8px; white-space: nowrap;
+  overflow: visible;
+}
+.pv-hbars.many .pv-hbar-val { font-size: clamp(0.68rem, 1.35vw, 1rem); letter-spacing: -0.02em; }
+.pv-hbar-track {
+  width: 100%; height: var(--hbh, 200px); display: flex; align-items: flex-end; justify-content: center;
+  border-bottom: 3px solid #B7D8EE;
+}
+.pv-hbar-bar { width: 58%; max-width: 96px; min-width: 8px; border-radius: 8px 8px 2px 2px; min-height: 4px; }
+.pv-hbar-lab { margin-top: 8px; font-weight: 700; font-size: clamp(0.8rem, 1.5vw, 1.05rem); color: #0E4E7A; letter-spacing: .02em; }
+.pv-hbars.many .pv-hbar-lab { font-size: clamp(0.72rem, 1.25vw, 0.95rem); }
+.pv-hbar-lab2 { margin-top: 1px; font-size: .82rem; color: #4E6E85; line-height: 1.2; }
+@media (max-width: 600px) {
+  .pv-hbar-val { font-size: 0.9rem; margin-bottom: 4px; }
+  .pv-hbars.many .pv-hbar-val { font-size: 0.62rem; }
+  .pv-hbar-track { height: min(var(--hbh, 200px), 150px); }
+  .pv-hbar-lab { font-size: 0.78rem; margin-top: 4px; }
+  .pv-hbars.many .pv-hbar-lab { font-size: 0.68rem; }
+  .pv-hbar-lab2 { font-size: 0.7rem; }
+}
+.pv.pv-export .pv-hbar-val { font-size: 1.25rem !important; margin-bottom: 8px !important; }
+.pv.pv-export .pv-hbars.many .pv-hbar-val { font-size: 0.98rem !important; }
+.pv.pv-export .pv-hbar-track { height: var(--hbh, 200px) !important; }
+.pv.pv-export .pv-hbar-lab { font-size: 1.05rem !important; }
+.pv.pv-export .pv-hbars.many .pv-hbar-lab { font-size: 0.95rem !important; }
+.pv.pv-export .pv-hbar-lab2 { font-size: 0.88rem !important; }
