@@ -5,8 +5,6 @@
   var PAGE_W = 794;
   var PAGE_H = 1123;
   var PAD_X = 40;
-  var LOGO_SRC = "assets/logo-tn826.png";
-
   function todayYMD() {
     try {
       return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -49,15 +47,13 @@
       ".sp-page{width:" + PAGE_W + "px;height:" + PAGE_H + "px;background:#F7FBFE;color:#14324A;",
       "font-family:\"Noto Sans TC\",\"PingFang TC\",\"Microsoft JhengHei\",sans-serif;position:relative;overflow:hidden;box-sizing:border-box;}",
       ".sp-bar{height:8px;background:linear-gradient(90deg,#0E4E7A 0%,#1A73B0 55%,#2B86C4 100%);}",
-      ".sp-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px " + PAD_X + "px 12px;}",
+      ".sp-header{display:block;padding:18px " + PAD_X + "px 12px;}",
       ".sp-header.compact{padding:12px " + PAD_X + "px 8px;}",
       ".sp-titles{min-width:0;flex:1;}",
       ".sp-kicker{margin:0 0 2px;font-size:11px;letter-spacing:0.14em;color:#1A73B0;font-weight:700;}",
       ".sp-title{margin:0;font-family:\"Noto Serif TC\",\"Noto Sans TC\",serif;font-weight:700;font-size:24px;letter-spacing:0.08em;color:#0A3656;line-height:1.35;}",
       ".sp-header.compact .sp-title{font-size:16px;letter-spacing:0.06em;}",
       ".sp-case{margin:6px 0 0;font-size:13px;letter-spacing:0.06em;color:#1A73B0;}",
-      ".sp-logo{width:68px;height:68px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 4px 12px rgba(14,78,122,0.16);background:#fff;}",
-      ".sp-header.compact .sp-logo{width:44px;height:44px;}",
       ".sp-rule{height:1px;background:#CDE3F0;margin:0 " + PAD_X + "px;}",
       ".sp-body{padding:14px " + PAD_X + "px 0;box-sizing:border-box;}",
       ".sp-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;margin:0 0 14px;}",
@@ -100,7 +96,6 @@
           '<h1 class="sp-title"></h1>' +
           (compact ? "" : '<p class="sp-case"></p>') +
         "</div>" +
-        '<img class="sp-logo" alt="大心 TN826" width="' + (compact ? 44 : 68) + '" height="' + (compact ? 44 : 68) + '">' +
       "</div>" +
       '<div class="sp-rule"></div>' +
       '<div class="sp-body"></div>' +
@@ -120,9 +115,6 @@
       var c = page.querySelector(".sp-case");
       if (c) c.textContent = opts.caseName || "";
     }
-    var img = page.querySelector(".sp-logo");
-    img.src = opts.logoSrc || LOGO_SRC;
-    img.onerror = function () { img.style.display = "none"; };
   }
 
   function makeCards(cards) {
