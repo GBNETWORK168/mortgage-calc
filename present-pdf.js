@@ -41,6 +41,7 @@
     if (!root) return;
     unwrapExportScale(root);
     root.classList.remove("pv-export");
+    root.classList.remove("pv-export-snap");
     root.style.width = "";
     root.style.height = "";
     root.style.top = "";
@@ -214,6 +215,26 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
+  /* html2canvas 對帶 CSS transform 的 SVG 文字常常錯位；改為原尺寸擷取後，用 canvas 等比縮進 1440×810。 */
+  function fitCanvasToPage(src) {
+    var out = document.createElement("canvas");
+    out.width = CAP_W * 2;
+    out.height = CAP_H * 2;
+    var ctx = out.getContext("2d");
+    ctx.fillStyle = "#EEF7FC";
+    ctx.fillRect(0, 0, out.width, out.height);
+    if (!src || !src.width || !src.height) return out;
+    var s = Math.min(out.width / src.width, out.height / src.height);
+    var dw = src.width * s;
+    var dh = src.height * s;
+    var dx = Math.round((out.width - dw) / 2);
+    var dy = 0;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(src, 0, 0, src.width, src.height, dx, dy, dw, dh);
+    return out;
+  }
+
   function setBtnState(buttons, text, done) {
     buttons.forEach(function (b) {
       if (!b) return;
@@ -282,6 +303,7 @@
 
       var jpegs = [];
       var i;
+      root.classList.add("pv-export-snap");
       for (i = 0; i < n; i++) {
         api.show(i);
         closeCues(root);
@@ -289,51 +311,51 @@
         var stage = root.querySelector(".pv-stage");
         if (stage) stage.scrollTop = 0;
         root.style.width = CAP_W + "px";
-        root.style.height = CAP_H + "px";
+        root.style.height = "auto";
         await nextFrame();
-        fitExportScale(root);
-        await wait(80);
+        /* 等切頁動畫／transition 結束（匯出 CSS 已關閉，仍多等一拍避免殘影） */
+        await wait(280);
+        await nextFrame();
+        var capH = Math.max(CAP_H, Math.ceil(root.scrollHeight || 0), Math.ceil(root.getBoundingClientRect().height || 0));
+        root.style.height = capH + "px";
+        await nextFrame();
         var canvas = await window.html2canvas(root, {
           scale: 2,
           useCORS: true,
           backgroundColor: "#EEF7FC",
           width: CAP_W,
-          height: CAP_H,
+          height: capH,
           windowWidth: CAP_W,
-          windowHeight: CAP_H,
+          windowHeight: capH,
           scrollX: 0,
           scrollY: 0,
           logging: false,
-          onclone: function (doc) {
-            var pv = doc.getElementById("pv");
-            if (!pv) return;
-            pv.hidden = false;
-            pv.removeAttribute("hidden");
-            pv.classList.add("pv-export");
-            pv.style.width = CAP_W + "px";
-            pv.style.height = CAP_H + "px";
-            pv.style.display = "flex";
-            pv.querySelectorAll("details.pv-cue").forEach(function (d) { d.open = false; });
-            pv.querySelectorAll(".pv-cue .cue-b, .pv-cue .cue-tools").forEach(function (el) {
-              el.hidden = true;
-              el.style.display = "none";
-            });
-            var st = pv.querySelector(".pv-stage");
-            if (st) st.scrollTop = 0;
-            var src = document.querySelector("#pv .pv-export-scale");
-            var dst = pv.querySelector(".pv-export-scale");
-            if (src && dst) {
-              dst.style.transform = src.style.transform;
-              dst.style.transformOrigin = src.style.transformOrigin;
-              dst.style.width = src.style.width;
-              dst.style.marginBottom = src.style.marginBottom;
-            }
-          }
+          onclone: (function (w, h) {
+            return function (doc) {
+              var pv = doc.getElementById("pv");
+              if (!pv) return;
+              pv.hidden = false;
+              pv.removeAttribute("hidden");
+              pv.classList.add("pv-export");
+              pv.classList.add("pv-export-snap");
+              pv.style.width = w + "px";
+              pv.style.height = h + "px";
+              pv.style.display = "flex";
+              pv.style.overflow = "visible";
+              pv.querySelectorAll("details.pv-cue").forEach(function (d) { d.open = false; });
+              pv.querySelectorAll(".pv-cue .cue-b, .pv-cue .cue-tools").forEach(function (el) {
+                el.hidden = true;
+                el.style.display = "none";
+              });
+              var st = pv.querySelector(".pv-stage");
+              if (st) { st.scrollTop = 0; st.style.overflow = "visible"; }
+              var freeze = doc.createElement("style");
+              freeze.textContent = ".pv.pv-export,.pv.pv-export *{animation:none!important;transition:none!important}";
+              pv.appendChild(freeze);
+            };
+          })(CAP_W, capH)
         });
-        if (Math.abs(canvas.width / canvas.height - CAP_W / CAP_H) > 0.02) {
-          console.warn("export canvas aspect", canvas.width, canvas.height);
-        }
-        jpegs.push(await ScriptPdf.canvasToJpeg(canvas, 0.92));
+        jpegs.push(await ScriptPdf.canvasToJpeg(fitCanvasToPage(canvas), 0.92));
       }
 
       await ScriptPdf.downloadImages({
@@ -355,6 +377,7 @@
       restoreCues(root);
       unwrapExportScale(root);
       root.classList.remove("pv-export");
+      root.classList.remove("pv-export-snap");
       root.style.width = "";
       root.style.height = "";
       root.style.top = "";

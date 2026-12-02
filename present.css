@@ -160,7 +160,21 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 .pv.pv-export .pv-ctrl .pv-card { position: sticky !important; top: 0 !important; }
 .pv.pv-export .pv-card { padding: 16px 18px !important; }
 .pv.pv-export .pv-q { flex-basis: auto !important; }
-.pv.pv-export .pv-page { animation: none !important; }
+.pv.pv-export .pv-page { animation: none !important; overflow: visible !important; }
+.pv.pv-export, .pv.pv-export * { animation: none !important; transition: none !important; }
+/* 擷取時不要用固定 810 高裁切，先依內容高度截圖，再在 canvas 等比縮成 16:9 */
+.pv.pv-export.pv-export-snap {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.pv.pv-export.pv-export-snap .pv-stage {
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+.pv.pv-export.pv-export-snap .pv-page { overflow: visible !important; }
+.pv.pv-export .pv-svg { overflow: visible !important; }
 /* vw／clamp 是對瀏覽器視窗，手機匯出時要鎖定成桌機字級，才不會量到較矮、畫出來卻被裁切 */
 .pv.pv-export .pv-title { font-size: 3rem !important; }
 .pv.pv-export .pv-q { font-size: 1.3rem !important; }
