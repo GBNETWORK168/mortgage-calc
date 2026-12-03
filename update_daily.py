@@ -8,7 +8,7 @@
   採用「即期賣出」（本行賣出即期匯率）。買美元繳外幣保費時，對應銀行賣出美元的牌價。
   掛牌時間以頁面上「牌價最新掛牌時間」為準。
   優先下載官方當日 CSV（https://rate.bot.com.tw/xrt/flcsv/0/day，即期賣出為 Selling 後的 Spot 欄），
-  若遇網站防護則改讀牌告頁表格。
+  若遇網站防護則改讀牌告頁表格；plain HTTP 被驗證頁擋住時，改用本機系統 Chrome（不依賴 Playwright 瀏覽器下載）。
 
 基金配息
   以投資型保單公開基金 API 取得淨值、最近配息與配息頻率，
@@ -134,40 +134,114 @@ def parse_bot_csv(text):
     }
 
 
-def parse_bot_html(text):
-    text = unescape(re.sub(r"\s+", " ", text))
-    posted = None
-    m = re.search(r"牌價最新掛牌時間：\s*(\d{4}/\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2})", text)
-    if m:
-        posted = m.group(1).strip()
-    # 美金 (USD) then four numbers: 現金買入、現金賣出、即期買入、即期賣出
+def _posted_at(text):
     m = re.search(
-        r"美金\s*\(?USD\)?\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)",
+        r"牌價最新掛牌時間：(?:\s|<[^>]+>)*(\d{4}/\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2})",
         text,
-        re.I,
     )
-    if not m:
-        return None
-    cash_buy, cash_sell, spot_buy, spot_sell = (float(m.group(i)) for i in range(1, 5))
-    if not (20 < spot_sell < 50):
+    return m.group(1).strip() if m else None
+
+
+def _fx_rec(spot_sell, posted=None, via="html"):
+    if not (20 < float(spot_sell) < 50):
         return None
     rec = {
-        "usd_twd": spot_sell,
+        "usd_twd": float(spot_sell),
         "usd_twd_kind": "即期賣出",
         "usd_twd_source": "臺灣銀行牌告匯率",
         "usd_twd_posted_at": posted,
-        "via": "html",
+        "via": via,
     }
     if posted:
         rec["usd_twd_date"] = posted.split()[0].replace("/", "-")
     return rec
 
 
+def parse_bot_html(text):
+    """Parse 即期賣出 from plain text or the official table (data-table cells)."""
+    flat = unescape(re.sub(r"\s+", " ", text))
+    posted = _posted_at(flat)
+    m = re.search(
+        r"美金\s*\(?USD\)?\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)",
+        flat,
+        re.I,
+    )
+    if m:
+        rec = _fx_rec(float(m.group(4)), posted, "html")
+        if rec:
+            return rec
+    # Official page puts rates in <td data-table="本行即期賣出">…</td>, which the
+    # flattened-text regex cannot see. Prefer the first numeric cell in the USD row.
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", text, re.S):
+        if "(USD)" not in row or 'data-table="本行即期賣出"' not in row:
+            continue
+        def cell(label):
+            for raw in re.findall(
+                r'data-table="%s"[^>]*>(.*?)</td>' % re.escape(label), row, re.S
+            ):
+                val = re.sub(r"<[^>]+>", "", raw).strip().replace(",", "")
+                try:
+                    return float(val)
+                except Exception:
+                    continue
+            return None
+        rec = _fx_rec(cell("本行即期賣出"), posted, "html")
+        if rec:
+            return rec
+    return None
+
+
+def _chrome_executable():
+    for path in (
+        os.environ.get("CHROME_PATH"),
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+    ):
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def fetch_bot_via_chrome_dump():
+    """Headless system Chrome, no Playwright browser download required."""
+    exe = _chrome_executable()
+    if not exe:
+        raise RuntimeError("本機沒有可用的 Chrome／Chromium")
+    cmd = [
+        exe, "--headless=new", "--disable-gpu", "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--virtual-time-budget=20000",
+        "--timeout=60000",
+        "--user-agent=" + UA,
+        "--dump-dom", BOT_PAGE,
+    ]
+    last = None
+    for _ in range(2):
+        r = subprocess.run(cmd, capture_output=True, timeout=80)
+        html = r.stdout.decode("utf-8", "replace")
+        if looks_like_challenge(html.encode("utf-8"), "text/html") and "本行即期賣出" not in html:
+            last = RuntimeError("Chrome 仍停在防護驗證")
+            continue
+        rec = parse_bot_html(html)
+        if rec:
+            rec["via"] = "chrome"
+            return rec
+        last = RuntimeError("已開啟牌告頁，但無法解析美元即期賣出")
+    raise last
+
+
 def fetch_bot_via_playwright():
     from playwright.sync_api import sync_playwright
 
+    exe = _chrome_executable()
+    launch_kw = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+    if exe:
+        launch_kw["executable_path"] = exe
+
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(**launch_kw)
         ctx = browser.new_context(
             accept_downloads=True,
             locale="zh-TW",
@@ -229,11 +303,24 @@ def fetch_fx():
                 return rec
     except Exception:
         pass
-    # 3) browser (needed when the official site shows a bot challenge)
+    # 3) system Chrome (the official site often serves a JS challenge to plain HTTP)
+    chrome_err = None
+    try:
+        return fetch_bot_via_chrome_dump()
+    except Exception as e:
+        chrome_err = e
+    # 4) Playwright, preferring the system Chrome so a missing ms-playwright
+    #    browser download does not fail the daily job.
     try:
         return fetch_bot_via_playwright()
     except Exception as e:
-        raise RuntimeError("無法取得臺灣銀行牌告匯率（CSV／頁面／瀏覽器皆失敗：%s）" % e)
+        parts = []
+        if csv_err:
+            parts.append("CSV：%s" % csv_err)
+        if chrome_err:
+            parts.append("Chrome：%s" % chrome_err)
+        parts.append("Playwright：%s" % e)
+        raise RuntimeError("無法取得臺灣銀行牌告匯率（%s）" % "；".join(parts))
 
 
 def post_json(url, body=None, retries=5):
@@ -411,7 +498,12 @@ def maybe_commit_push(repo, paths, message, do_commit, do_push):
     subprocess.run(["git", "commit", "-m", message], cwd=repo, check=True)
     sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=repo, text=True).strip()
     if do_push:
-        subprocess.run(["git", "push", "origin", "HEAD"], cwd=repo, check=True)
+        branch = subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo, text=True
+        ).strip()
+        if branch != "main":
+            raise RuntimeError("目前在 %s，禁止推送非 main 分支" % branch)
+        subprocess.run(["git", "push", "origin", "main"], cwd=repo, check=True)
     return sha
 
 
@@ -420,6 +512,7 @@ def main():
     ap.add_argument("--repo", default=HERE, help="網站檔案目錄（預設為本腳本所在目錄）")
     ap.add_argument("--no-commit", action="store_true")
     ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--fx-only", action="store_true", help="只更新匯率，不抓取或改寫基金配息")
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
     market_path = os.path.join(repo, "market.json")
@@ -448,35 +541,39 @@ def main():
         print("匯率抓取失敗，保留舊值：%s" % e, file=sys.stderr)
         fx_info = load_json(market_path)
 
-    try:
-        funds = fetch_funds()
-        old = load_json(funds_path)
-        old_rates = {f["code"]: f.get("rate") for f in (old or {}).get("funds") or []}
-        new_rates = {f["code"]: f.get("rate") for f in funds["funds"]}
-        changed = [c for c in new_rates if old_rates.get(c) != new_rates[c]]
-        added = [c for c in new_rates if c not in old_rates]
-        removed = [c for c in old_rates if c not in new_rates]
-        if old and digest(old) == digest(funds):
-            print("基金無變更：%d 檔在售" % len(funds["funds"]))
-            funds_info = old
-        else:
-            write_json(funds_path, funds)
-            wrote.append("funds.json")
-            print("已更新基金：在售 %d 檔，配息率變動 %d 檔%s；淨值日期 %s" % (
-                len(funds["funds"]),
-                len(changed),
-                ("（" + ",".join(changed) + "）") if changed else "",
-                funds.get("nav_date") or "—",
-            ))
-            if added:
-                print("  新增：%s" % ",".join(added))
-            if removed:
-                print("  已排除：%s" % ",".join(removed))
-            funds_info = funds
-    except Exception as e:
-        errors.append("基金：" + str(e))
-        print("基金抓取失敗，保留舊值：%s" % e, file=sys.stderr)
+    if args.fx_only:
         funds_info = load_json(funds_path)
+        print("略過基金配息更新（--fx-only）")
+    else:
+        try:
+            funds = fetch_funds()
+            old = load_json(funds_path)
+            old_rates = {f["code"]: f.get("rate") for f in (old or {}).get("funds") or []}
+            new_rates = {f["code"]: f.get("rate") for f in funds["funds"]}
+            changed = [c for c in new_rates if old_rates.get(c) != new_rates[c]]
+            added = [c for c in new_rates if c not in old_rates]
+            removed = [c for c in old_rates if c not in new_rates]
+            if old and digest(old) == digest(funds):
+                print("基金無變更：%d 檔在售" % len(funds["funds"]))
+                funds_info = old
+            else:
+                write_json(funds_path, funds)
+                wrote.append("funds.json")
+                print("已更新基金：在售 %d 檔，配息率變動 %d 檔%s；淨值日期 %s" % (
+                    len(funds["funds"]),
+                    len(changed),
+                    ("（" + ",".join(changed) + "）") if changed else "",
+                    funds.get("nav_date") or "—",
+                ))
+                if added:
+                    print("  新增：%s" % ",".join(added))
+                if removed:
+                    print("  已排除：%s" % ",".join(removed))
+                funds_info = funds
+        except Exception as e:
+            errors.append("基金：" + str(e))
+            print("基金抓取失敗，保留舊值：%s" % e, file=sys.stderr)
+            funds_info = load_json(funds_path)
 
     sha = None
     if wrote:
