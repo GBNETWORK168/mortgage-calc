@@ -152,8 +152,9 @@
       .inputs { grid-template-columns: 1fr 1fr; }
     }
     @media (min-width: 980px) {
-      .inputs { grid-template-columns: 1fr 1fr 1fr 1fr; }
+      .inputs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     }
+    .field .hint { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--muted); letter-spacing: 0.02em; line-height: 1.4; }
     .btn {
       width: 100%;
       border: 0;
@@ -454,8 +455,13 @@
         <h2 class="section-title title-row"><span class="section-title-text">退休配息試算</span><button type="button" class="btn-reset" id="reset-inputs" title="清除這頁暫存的數字，回到初始設定">重新設定</button></h2>
         <div class="inputs">
           <div class="field">
-            <label for="principal">本金（萬元）</label>
+            <label for="principal">首次投入本金（萬元）</label>
             <input id="principal" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 50" value="50">
+          </div>
+          <div class="field">
+            <label for="topup">每 5 年加碼（萬元）</label>
+            <input id="topup" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 10，0 表示不加碼" value="10">
+            <span class="hint">加在起始年紀之後每滿 5 年、65 歲前（30 歲起即 35、40…60 歲）。0 表示不加碼。</span>
           </div>
           <div class="field">
             <label for="rate">每年配息率（%）</label>
@@ -485,7 +491,8 @@
                 <tr>
                   <th>年紀</th>
                   <th>累積年數</th>
-                  <th>實際投入本金</th>
+                  <th>累計投入</th>
+                  <th>帳戶本金</th>
                   <th>每年配息</th>
                   <th>每月配息</th>
                 </tr>
@@ -496,7 +503,7 @@
           <p class="fee-note" id="fee-note">每年配息回存扣除 5% 手續費</p>
           <p class="note" id="market-note">配息率非保證，未計匯率與淨值變動，僅供試算參考。</p>
         </div>
-        <p id="empty" class="placeholder hidden">請輸入大於 0 的本金、0 以上的配息率與回存手續費，以及 1 到 65 歲的年紀。</p>
+        <p id="empty" class="placeholder hidden">請輸入大於 0 的首次投入本金、0 以上的每 5 年加碼、配息率與回存手續費，以及 1 到 65 歲的年紀。</p>
       </section>
 
       <section class="card" id="script-card">
@@ -511,7 +518,7 @@
           <button type="button" class="btn btn-copy" id="download-present-pdf" title="把互動版每一頁匯出成 PDF，帶入目前試算數字">下載互動版 PDF</button>
           <button type="button" class="btn btn-copy btn-present" id="open-present" title="開啟給客戶看的全螢幕互動畫面，帶入目前試算數字">互動版畫面</button>
         </div>
-        <p class="note" id="script-note">配息率為試算假設數字，配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。</p>
+        <p class="note" id="script-note">配息率與每 5 年加碼時點皆為試算假設；配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。</p>
       </section>
 
       <div class="foot">
@@ -523,7 +530,7 @@
   <script src="script-pdf.js?v=20261202nologo"></script>
   <script src="script-oral.js?v=20261130oral"></script>
   <script src="present-pdf.js?v=20261202pdfbar"></script>
-  <link rel="stylesheet" href="present.css?v=20261202bars">
+  <link rel="stylesheet" href="present.css?v=20261205topup">
   <script>
     const AUTH_KEY = "mc_auth";
     const CRED_HASH = "e3467ad11993520bc0b7fa9418d6d45e5d4baca97aad29f5743e914867d54351";
@@ -612,6 +619,7 @@
 
     function recalc() {
       const principalWan = parseFloat(document.getElementById("principal").value);
+      const topupWan = parseFloat(document.getElementById("topup").value);
       const ratePct = parseFloat(document.getElementById("rate").value);
       const startAge = parseInt(document.getElementById("age").value, 10);
       const feePct = parseFloat(document.getElementById("fee").value);
@@ -620,11 +628,12 @@
       const tbody = document.querySelector("#year-table tbody");
 
       const okPrincipal = isFinite(principalWan) && principalWan > 0;
+      const okTopup = isFinite(topupWan) && topupWan >= 0;
       const okRate = isFinite(ratePct) && ratePct >= 0;
       const okAge = isFinite(startAge) && startAge >= 1 && startAge <= 65;
       const okFee = isFinite(feePct) && feePct >= 0;
 
-      if (!okPrincipal || !okRate || !okAge || !okFee) {
+      if (!okPrincipal || !okTopup || !okRate || !okAge || !okFee) {
         results.classList.add("hidden");
         empty.classList.remove("hidden");
         tbody.innerHTML = "";
@@ -636,37 +645,40 @@
       results.classList.remove("hidden");
 
       const rate = ratePct / 100;
-      const netFactor = 1 + rate * (1 - feePct / 100);
+      const path = buildYearly(principalWan, topupWan, rate, feePct, startAge);
       const rows = rowAges(startAge);
       var html = "";
       var at65 = null;
+      const tAges = topupAges(startAge, topupWan);
 
       rows.forEach(function (age) {
-        const n = age - startAge;
-        // balance(n+1) = balance(n) + balance(n)×rate×(1−fee)
-        const balWan = principalWan * Math.pow(netFactor, n);
-        const yearly = balWan * 10000 * rate;
-        const monthly = yearly / 12;
+        const sn = snapAt(path.yearly, age - startAge);
         const is65 = age === 65;
-        if (is65) at65 = { balWan: balWan, monthly: monthly };
+        if (is65) at65 = sn;
         html += "<tr" + (is65 ? ' class="age65"' : "") + ">" +
           "<td>" + age + " 歲</td>" +
-          "<td>" + n + " 年</td>" +
-          "<td>" + fmtWan(balWan) + "</td>" +
-          "<td>" + fmtYuan(yearly) + "</td>" +
-          "<td>" + fmtYuan(monthly) + "</td>" +
+          "<td>" + sn.n + " 年</td>" +
+          "<td>" + fmtWan(sn.contribWan) + "</td>" +
+          "<td>" + fmtWan(sn.balWan) + "</td>" +
+          "<td>" + fmtYuan(sn.yearly) + "</td>" +
+          "<td>" + fmtYuan(sn.monthly) + "</td>" +
           "</tr>";
       });
 
       tbody.innerHTML = html;
-      document.getElementById("fee-note").textContent = "每年配息回存扣除 " + fmtFeePct(feePct) + " 手續費";
+      var feeTxt = "每年配息回存扣除 " + fmtFeePct(feePct) + " 手續費";
+      if (topupWan > 0 && tAges.length) {
+        feeTxt += "；每 5 年加碼 " + fmtWanBare(topupWan) + "，加在 " + topupAgePhrase(tAges) + "（試算假設）";
+      } else {
+        feeTxt += "；本次不加碼";
+      }
+      document.getElementById("fee-note").textContent = feeTxt + "。";
       if (at65) {
-        document.getElementById("sum65-principal").textContent = "本金" + fmtWan(at65.balWan);
+        document.getElementById("sum65-principal").textContent = "累計投入" + fmtWan(at65.contribWan) + "、帳戶本金" + fmtWan(at65.balWan);
         document.getElementById("sum65-monthly").textContent = fmtYuan(at65.monthly);
       }
       updateScript();
     }
-
 
     var lastScriptText = "";
     var lastScriptParts = [];
@@ -705,16 +717,55 @@
       }).join("\n\n");
     }
 
-    function snapshotAt(principalWan, rate, netFactor, n) {
-      const balWan = principalWan * Math.pow(netFactor, n);
-      const yearly = balWan * 10000 * rate;
-      return { n: n, balWan: balWan, yearly: yearly, monthly: yearly / 12 };
+    function topupAges(startAge, topupWan) {
+      const ages = [];
+      if (!(topupWan > 0)) return ages;
+      for (var a = startAge + 5; a < 65; a += 5) ages.push(a);
+      return ages;
     }
-
-    function grossSum(principalWan, rate, netFactor, n0, years) {
-      var s = 0;
-      for (var k = 0; k < years; k++) {
-        s += snapshotAt(principalWan, rate, netFactor, n0 + k).yearly;
+    function topupAgePhrase(ages) {
+      if (!ages.length) return "";
+      if (ages.length === 1) return ages[0] + " 歲";
+      if (ages.length === 2) return ages[0] + "、" + ages[1] + " 歲";
+      return ages[0] + "、" + ages[1] + " 歲到 " + ages[ages.length - 1] + " 歲";
+    }
+    /* 每年該歲當下先加碼（若為加碼年），再以加碼後餘額計算當年配息，年底把配息扣手續費後滾入。
+       不加在 65 歲（只看退休現金流）。定存對照用相同的首次投入與加碼時點，利率 1.5%。 */
+    function buildYearly(principalWan, topupWan, rate, feePct, startAge) {
+      const netFactor = 1 + rate * (1 - feePct / 100);
+      const depoF = 1 + DEPOSIT_PCT / 100;
+      const yearsTo65 = 65 - startAge;
+      const rows = [];
+      var bal = principalWan, contrib = principalWan, depo = principalWan;
+      for (var n = 0; n <= yearsTo65; n++) {
+        const age = startAge + n;
+        var added = 0;
+        if (n > 0 && topupWan > 0 && age < 65 && (n % 5 === 0)) {
+          added = topupWan;
+          bal += topupWan;
+          contrib += topupWan;
+          depo += topupWan;
+        }
+        const yearlyAmt = bal * 10000 * rate;
+        rows.push({
+          n: n, age: age, balWan: bal, contribWan: contrib,
+          yearly: yearlyAmt, monthly: yearlyAmt / 12, addedWan: added, depoWan: depo
+        });
+        if (n < yearsTo65) {
+          bal *= netFactor;
+          depo *= depoF;
+        }
+      }
+      return { netFactor: netFactor, yearly: rows };
+    }
+    function snapAt(rows, n) {
+      return rows[Math.max(0, Math.min(rows.length - 1, n))];
+    }
+    function grossSumRows(rows, n0, years) {
+      var s = 0, k;
+      for (k = 0; k < years; k++) {
+        const r = rows[n0 + k];
+        if (r) s += r.yearly;
       }
       return s;
     }
@@ -726,11 +777,13 @@
       if (!body) return;
 
       const principalWan = parseFloat(document.getElementById("principal").value);
+      const topupWan = parseFloat(document.getElementById("topup").value);
       const ratePct = parseFloat(document.getElementById("rate").value);
       const startAge = parseInt(document.getElementById("age").value, 10);
       const feePct = parseFloat(document.getElementById("fee").value);
 
       const ok = isFinite(principalWan) && principalWan > 0
+        && isFinite(topupWan) && topupWan >= 0
         && isFinite(ratePct) && ratePct >= 0
         && isFinite(startAge) && startAge >= 1 && startAge <= 65
         && isFinite(feePct) && feePct >= 0;
@@ -757,11 +810,15 @@
       if (pvBtn1) pvBtn1.disabled = false;
 
       const rate = ratePct / 100;
-      const netFactor = 1 + rate * (1 - feePct / 100);
+      const path = buildYearly(principalWan, topupWan, rate, feePct, startAge);
       const yearsTo65 = 65 - startAge;
       const rateS = String(parseFloat(Number(ratePct).toFixed(4))) + "%";
       const prinS = fmtWanBare(principalWan);
-      const at65 = snapshotAt(principalWan, rate, netFactor, yearsTo65);
+      const topupS = fmtWanBare(topupWan);
+      const tAges = topupAges(startAge, topupWan);
+      const tPhrase = topupAgePhrase(tAges);
+      const at65 = snapAt(path.yearly, yearsTo65);
+      const feeS = String(parseFloat(Number(feePct).toFixed(4))) + "%";
 
       const parts = [];
       function sec(s) { parts.push({ sec: s }); }
@@ -773,39 +830,60 @@
       for (var i = 0; i < ages.length; i++) {
         if (ages[i] >= 65) break;
         const n = ages[i] - startAge;
-        const snap = snapshotAt(principalWan, rate, netFactor, n);
+        const snap = Object.assign({}, snapAt(path.yearly, n));
         const span = Math.min(5, 65 - ages[i]);
-        snap.age = ages[i];
         snap.span = span;
-        snap.fiveSum = grossSum(principalWan, rate, netFactor, n, span);
-        const nextN = n + span;
-        const nextBal = snapshotAt(principalWan, rate, netFactor, nextN).balWan;
-        snap.dPrin = nextBal - snap.balWan;
+        snap.fiveSum = grossSumRows(path.yearly, n, span);
+        const nextSnap = snapAt(path.yearly, n + span);
+        snap.dPrin = nextSnap.balWan - snap.balWan;
         mid.push(snap);
       }
 
-      sec(startAge + " 歲、" + prinS + "滾雪球");
+      sec(startAge + " 歲、" + prinS + "滾雪球" + (topupWan > 0 ? "（每 5 年加碼 " + topupS + "）" : ""));
       biz("你知道我有個客戶 " + startAge + " 歲，聽完直接拿出 " + prinS + "來規劃退休現金流。你知道你贏在哪裡嗎？你贏在有年輕的時間！");
 
       if (yearsTo65 > 0 && mid.length) {
         const a0 = mid[0];
         const span0 = a0.span;
         const spanWord = span0 === 5 ? "5 年" : span0 + " 年";
-        biz("我們以 " + startAge + " 歲到 65 歲、每 5 年為一個級距來推算。如果放定存 1.5%，" + yearsTo65 + " 年下來利息沒多少，錢都被通膨吃掉。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，一年配 " + fmtYuan(a0.yearly) + "，" + spanWord + "累積配息" + fmtWan(a0.fiveSum / 10000) + "。");
+        var assume = "試算假設每年配息率 " + rateS + "、回存手續費 " + feeS;
+        if (topupWan > 0 && tAges.length) {
+          assume += "，並且每 5 年再加碼 " + topupS + "（加在 " + tPhrase + "，加完當年就用新的本金計算配息，65 歲只看退休現金流、不再加碼）";
+        } else {
+          assume += "，本次不加碼";
+        }
+        assume += "。";
+        biz("我們以 " + startAge + " 歲到 65 歲、每 5 年為一個級距來推算。" + assume + "如果放定存 1.5%，" + yearsTo65 + " 年下來利息沒多少，錢都被通膨吃掉。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，一年配 " + fmtYuan(a0.yearly) + "，" + spanWord + "累積配息" + fmtWan(a0.fiveSum / 10000) + "。");
 
         if (mid.length >= 2) {
-          var walk = "這" + fmtWan(mid[0].fiveSum / 10000) + "配息不花掉，在 " + mid[1].age + " 歲時實際投入本金來到" + fmtWan(mid[1].balWan) + "，一年又多了 " + fmtYuan(mid[1].yearly - mid[0].yearly) + "配息，每年變成領 " + fmtYuan(mid[1].yearly) + "。";
+          var walk = "這" + fmtWan(mid[0].fiveSum / 10000) + "配息不花掉";
+          if (topupWan > 0 && mid[1].addedWan > 0) {
+            walk += "，" + mid[1].age + " 歲再加碼 " + fmtWanBare(mid[1].addedWan) + "，累計自己拿出" + fmtWan(mid[1].contribWan) + "，帳戶本金來到" + fmtWan(mid[1].balWan);
+          } else {
+            walk += "，在 " + mid[1].age + " 歲時帳戶本金來到" + fmtWan(mid[1].balWan);
+          }
+          walk += "，一年又多了 " + fmtYuan(mid[1].yearly - mid[0].yearly) + "配息，每年變成領 " + fmtYuan(mid[1].yearly) + "。";
           if (mid.length >= 3) {
             const sp = mid[1].span === 5 ? "5 年" : mid[1].span + " 年";
-            walk += fmtYuan(mid[1].yearly) + "再累積 " + sp + "大概又有" + fmtWan(mid[1].fiveSum / 10000) + "，" + mid[2].age + " 歲時本金再滾入來到" + fmtWan(mid[2].balWan) + "，每年配息變成 " + fmtYuan(mid[2].yearly) + "，" + sp + "下來累積" + fmtWan(mid[2].fiveSum / 10000) + "。";
+            walk += fmtYuan(mid[1].yearly) + "再累積 " + sp + "大概又有" + fmtWan(mid[1].fiveSum / 10000);
+            if (topupWan > 0 && mid[2].addedWan > 0) {
+              walk += "，" + mid[2].age + " 歲再加碼 " + fmtWanBare(mid[2].addedWan) + "，累計投入" + fmtWan(mid[2].contribWan) + "，帳戶本金來到" + fmtWan(mid[2].balWan);
+            } else {
+              walk += "，" + mid[2].age + " 歲時本金再滾入來到" + fmtWan(mid[2].balWan);
+            }
+            walk += "，每年配息變成 " + fmtYuan(mid[2].yearly) + "，" + sp + "下來累積" + fmtWan(mid[2].fiveSum / 10000) + "。";
           }
           if (mid.length >= 4) {
             const sp = mid[2].span === 5 ? "5 年" : mid[2].span + " 年";
-            walk += mid[3].age + " 歲時加碼進去，每年配息來到 " + fmtYuan(mid[3].yearly) + "，" + sp + "累積約 " + fmtWanBare(mid[3].fiveSum / 10000) + "。";
+            if (topupWan > 0 && mid[3].addedWan > 0) {
+              walk += mid[3].age + " 歲再加碼進去，累計投入" + fmtWan(mid[3].contribWan) + "，每年配息來到 " + fmtYuan(mid[3].yearly) + "，" + sp + "累積約 " + fmtWanBare(mid[3].fiveSum / 10000) + "。";
+            } else {
+              walk += mid[3].age + " 歲時每年配息來到 " + fmtYuan(mid[3].yearly) + "，" + sp + "累積約 " + fmtWanBare(mid[3].fiveSum / 10000) + "。";
+            }
           }
           if (mid.length >= 5) {
             const sp = mid[4].span === 5 ? "5 年" : mid[4].span + " 年";
-            walk += mid[4].age + " 歲時每年配息變成 " + fmtYuan(mid[4].yearly) + "，再過 " + sp + "本金累積又多了" + fmtWan(mid[4].dPrin) + "。";
+            walk += mid[4].age + " 歲時每年配息變成 " + fmtYuan(mid[4].yearly) + "，再過 " + sp + "帳戶本金又多了" + fmtWan(mid[4].dPrin) + "。";
           }
           biz(walk);
         }
@@ -814,11 +892,14 @@
       }
 
       biz("巴菲特大部分的財富都是在晚年才累積出來的，這就是滾雪球的威力：長長的坡道跟很濕的雪。");
-      biz("一路滾到 65 歲退休，每年的配息正式來到 " + fmtYuan(at65.yearly) + "，平均每個月有 " + fmtYuan(at65.monthly) + "的現金流！");
+      biz("一路滾到 65 歲退休，累計自己拿出" + fmtWan(at65.contribWan) + "，帳戶本金來到" + fmtWan(at65.balWan) + "，每年的配息正式來到 " + fmtYuan(at65.yearly) + "，平均每個月有 " + fmtYuan(at65.monthly) + "的現金流！");
 
       sec("階梯式推進：永不中斷的銷售邏輯");
       cli("投資真的能保本嗎？");
-      biz("如果真要談保本就不用投資了。但你看，從 " + startAge + " 歲投 " + prinS + "，這包錢滾到最後，就算打對折都比你放定存好，重點是你花的是時間成本。");
+      var planTxt = "如果真要談保本就不用投資了。但你看，從 " + startAge + " 歲先投 " + prinS;
+      if (topupWan > 0 && tAges.length) planTxt += "、每 5 年再加碼 " + topupS;
+      planTxt += "，這包錢滾到最後，就算打對折都比你放定存好，重點是你花的是時間成本。";
+      biz(planTxt);
       cli("可是我沒有這 " + prinS + "。");
       biz("沒關係，那就一年存 10 萬，我們談定期定額。");
 
@@ -829,32 +910,29 @@
       body.innerHTML = scriptLinesToHtml(shownParts);
       lastScriptText = scriptLinesToText(shownParts);
       lastScriptCards = [
-        { label: "投入本金", value: prinS },
+        { label: "首次投入本金", value: prinS },
+        { label: "每 5 年加碼", value: topupWan > 0 ? topupS : "不加碼" },
         { label: "每年配息率", value: rateS },
         { label: "起始年紀", value: startAge + " 歲" },
-        { label: "回存手續費", value: String(parseFloat(Number(feePct).toFixed(4))) + "%" },
-        { label: "65歲本金", value: fmtWanBare(at65.balWan) },
+        { label: "回存手續費", value: feeS },
+        { label: "累計投入", value: fmtWanBare(at65.contribWan) },
+        { label: "65歲帳戶本金", value: fmtWanBare(at65.balWan) },
         { label: "65歲每月配息", value: fmtYuan(at65.monthly) }
       ];
 
-      // 互動版畫面（present-div.js）直接讀這組數字，確保與主頁一致
-      const yearly = [];
-      for (var yn = 0; yn <= yearsTo65; yn++) {
-        const sn = snapshotAt(principalWan, rate, netFactor, yn);
-        sn.age = startAge + yn;
-        sn.depoWan = principalWan * Math.pow(1 + DEPOSIT_PCT / 100, yn);   // 同本金放定存（利息滾入）
-        yearly.push(sn);
-      }
       window.DIV_MODEL = {
-        principalWan: principalWan, ratePct: ratePct, startAge: startAge, feePct: feePct,
-        netFactor: netFactor, yearsTo65: yearsTo65, prinS: prinS, rateS: rateS,
-        at65: at65, mid: mid, yearly: yearly, rows: ages,
+        principalWan: principalWan, topupWan: topupWan, ratePct: ratePct, startAge: startAge, feePct: feePct,
+        netFactor: path.netFactor, yearsTo65: yearsTo65, prinS: prinS, rateS: rateS, topupS: topupS,
+        at65: at65, mid: mid, yearly: path.yearly, rows: ages,
         depositPct: DEPOSIT_PCT,
         depoYearly: principalWan * 10000 * DEPOSIT_PCT / 100,
-        depoWan65: principalWan * Math.pow(1 + DEPOSIT_PCT / 100, yearsTo65),
+        depoWan65: at65.depoWan,
         firstSpan: mid.length ? mid[0].span : 0,
         firstFive: mid.length ? mid[0].fiveSum : at65.yearly,
-        depoFirstSpan: principalWan * 10000 * DEPOSIT_PCT / 100 * (mid.length ? mid[0].span : 1)
+        depoFirstSpan: principalWan * 10000 * DEPOSIT_PCT / 100 * (mid.length ? mid[0].span : 1),
+        topupAges: tAges,
+        topupPhrase: tPhrase,
+        contrib65: at65.contribWan
       };
       if (typeof window.McPresentRefresh === "function") window.McPresentRefresh();
     }
@@ -901,7 +979,7 @@
       showLogin();
     });
 
-    ["principal", "rate", "age", "fee"].forEach(function (id) {
+    ["principal", "topup", "rate", "age", "fee"].forEach(function (id) {
       const el = document.getElementById(id);
       el.addEventListener("input", recalc);
       el.addEventListener("change", recalc);
@@ -955,7 +1033,7 @@
         fileStem: oral ? "小資退休話術_口語版" : "小資退休話術_精確版",
         parts: parts,
         cards: cards,
-        disclaimer: "配息率為試算假設數字，配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。"
+        disclaimer: "配息率與每 5 年加碼時點皆為試算假設；配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。"
       }, btn);
     }
     document.getElementById("download-script-pdf-oral").addEventListener("click", function () {
@@ -1029,6 +1107,6 @@
     }
     loadMarketData();
   </script>
-  <script src="present-div.js?v=20261202bars"></script>
+  <script src="present-div.js?v=20261205topup"></script>
 </body>
 </html>

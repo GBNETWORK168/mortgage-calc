@@ -210,6 +210,14 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
   padding: 2px 8px; background: #F4FAFD; white-space: nowrap; font-variant-numeric: tabular-nums; max-width: 100%;
 }
 .pv-snow-prin span { font-weight: 500; color: #4E6E85; font-size: .9em; margin-right: 2px; }
+.pv-snow-under { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; margin-top: 0; }
+.pv-snow-acct {
+  margin-top: 2px; font-weight: 600; font-size: clamp(.68rem, 1.4vw, .92rem);
+  color: #4E6E85; line-height: 1.25; max-width: 100%;
+  font-variant-numeric: tabular-nums; text-align: center;
+}
+.pv-snow-foot { flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.pv-snow-cap { flex: 1 1 100%; margin: 6px 0 0; font-size: .85rem; color: #4E6E85; line-height: 1.45; text-align: left; }
 .pv-snow-gap { flex: 0 0 28px; min-width: 22px; display: flex; flex-direction: column; align-items: center; }
 .pv-snow-gap .pv-snow-base { visibility: hidden; }
 .pv-snow-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
@@ -220,13 +228,18 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 }
 .pv-snow-month em { font-style: normal; color: #1A73B0; font-size: 1.15em; }
 @media (max-width: 600px) {
-  .pv-page:has(.pv-snow) .pv-ask { margin: 8px 0 2px; }
-  .pv-page:has(.pv-snow) .pv-q { padding: 8px 12px; font-size: 1.02rem; }
-  .pv-card:has(.pv-snow) { padding: 10px 10px 12px; }
-  .pv-snow-track { height: 78px; }
-  .pv-snow-amt { font-size: .95rem; padding: 3px 5px; margin-bottom: 4px; }
-  .pv-snow-prin { font-size: .68rem; padding: 1px 4px; }
+  .pv-page:has(.pv-snow) .pv-step { margin-bottom: 0; font-size: .8rem; }
+  .pv-page:has(.pv-snow) .pv-title { font-size: 1.32rem; line-height: 1.22; }
+  .pv-page:has(.pv-snow) .pv-ask { margin: 6px 0 2px; gap: 6px; }
+  .pv-page:has(.pv-snow) .pv-q { padding: 6px 10px; font-size: .9rem; }
+  .pv-page:has(.pv-snow) .pv-grid { margin-top: 8px; }
+  .pv-card:has(.pv-snow) { padding: 8px 10px 10px; }
+  .pv-snow-track { height: 64px; }
+  .pv-snow-amt { font-size: .9rem; padding: 3px 5px; margin-bottom: 4px; }
+  .pv-snow-prin { font-size: .62rem; padding: 1px 4px; white-space: nowrap; }
+  .pv-snow-acct { font-size: .58rem; }
   .pv-snow-age { font-size: .85rem; margin-top: 4px; }
+  .pv-snow-cap { font-size: .7rem; text-align: left; margin-top: 4px; }
   .pv-snow-gap { flex-basis: 16px; min-width: 14px; }
   .pv-snow-arrow { font-size: 1.15rem; }
   .pv-snow-month { font-size: 1.12rem; }
@@ -234,6 +247,8 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 }
 .pv.pv-export .pv-snow-amt { font-size: 1.8rem !important; padding: 6px 12px !important; }
 .pv.pv-export .pv-snow-prin { font-size: 1.15rem !important; }
+.pv.pv-export .pv-snow-acct { font-size: 1rem !important; }
+.pv.pv-export .pv-snow-cap { font-size: 1.05rem !important; }
 .pv.pv-export .pv-snow-age { font-size: 1.15rem !important; }
 .pv.pv-export .pv-snow-month { font-size: 1.95rem !important; }
 .pv.pv-export .pv-snow-track { height: 220px !important; }
