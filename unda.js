@@ -122,7 +122,7 @@
     var tb = $("cmp-u-body"), head = $("cmp-u-head"), msg = $("cmp-u-msg"), wrap = $("cmp-u-wrap"), sum = $("cmp-u-sum");
     var Y = window.MC_YEARLY;
     if (!P || !P.ok || !Y || !Y.rows) {
-      if (msg) { msg.textContent = "UNDA 無法試算時不顯示比較。"; msg.classList.remove("hidden"); }
+      if (msg) { msg.textContent = (P && P.reason) ? ("無法比較：" + P.reason.replace(/^UNDA 無法試算：/, "")) : "請先完成上方房產價值與配息試算，即可帶出比較表。"; msg.classList.remove("hidden"); }
       if (wrap) wrap.classList.add("hidden"); if (sum) sum.textContent = "";
       return;
     }
@@ -169,27 +169,38 @@
     }
   }
 
+  /* 比較區「FPE vs UNDA 整體效益比較」不受商品切換影響，預設 FPE 狀態也一直顯示；
+     商品下拉只控制「UNDA 規劃：目標保費與單筆增額自動分配」卡片。 */
   function refresh() {
     var sel = $("ins-product");
     var useU = sel && sel.value === "UNDA";
-    var rateRow = $("unda-rate-field");
-    if (rateRow) rateRow.classList.toggle("hidden", !useU);
-    ["unda-card", "cmp-u-card"].forEach(function (id) { var el = $(id); if (el) el.classList.toggle("hidden", !useU); });
-    if (!useU) return;
+    var uc = $("unda-card"); if (uc) uc.classList.toggle("hidden", !useU);
     var m = window.MC_MODEL;
-    if (!m) { renderUnda(null, null); renderCmp(null, null); return; }
+    if (!m) { renderUnda(null, null); renderCmp(null, { ok: false, reason: "請先完成上方房產價值與配息試算" }); return; }
     var rp = parseFloat(($("unda-rate") || {}).value);
     if (!isFinite(rp)) rp = 6;
     rp = Math.max(-20, Math.min(30, rp));
-    var P = m.ratioOff ? { ok: false, reason: "保額與壽險比例為 0，不配置保額" }
+    var P = m.ratioOff ? { ok: false, reason: "保額與壽險比例為 0，不配置保額、也不買保單，所以沒有可比較的 FPE 與 UNDA。比例填大於 0 即可看到比較。" }
+      : (m.age > MAX_AGE || m.age < MIN_AGE) ? { ok: false, reason: "目前年紀 " + m.age + " 歲，超出 UNDA（甲型）投保年齡 15–64 歲，無法用同樣條件比較。" }
       : (!(m.protectWan > 0) ? { ok: false, reason: "此年紀 FPE 無法帶入兩年總繳，沒有可比較的同一預算" }
       : plan(m.age, m.gender, m.targetWan * 10000, Math.round(m.protectWan * 10000), rp / 100));
     window.MC_UNDA = P;
     renderUnda(m, P);
     renderCmp(m, P);
   }
+  // 兩個「UNDA 假設投資報酬率」欄位（設定區、比較區）互相同步
+  (function () {
+    var a = $("unda-rate"), b = $("unda-rate-cmp");
+    if (!a || !b) return;
+    b.value = a.value;
+    [[a, b], [b, a]].forEach(function (p) {
+      ["input", "change"].forEach(function (ev) {
+        p[0].addEventListener(ev, function () { if (p[1].value !== p[0].value) p[1].value = p[0].value; refresh(); });
+      });
+    });
+  })();
   window.UndaRefresh = refresh;
-  ["ins-product", "unda-rate"].forEach(function (id) {
+  ["ins-product"].forEach(function (id) {
     var el = $(id); if (!el) return;
     el.addEventListener("input", refresh); el.addEventListener("change", refresh);
   });

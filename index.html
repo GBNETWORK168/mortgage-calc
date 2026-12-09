@@ -975,7 +975,7 @@
 </head>
 <body>
   <!-- 版本號（像旅平險網站那樣的小徽章）。改版時執行 python3 bump_version.py 同步更新兩頁，見 README.md -->
-  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/09 13:01">版本 115/12/09 13:01</span>
+  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/09 13:15">版本 115/12/09 13:15</span>
   <style>
     /* 版本徽章：放在最上方「登入者／登出」列的左側；沒有那一列時放在標題上方。不在互動版 #pv 內，所以不會進 PDF */
     .build-ver-top{display:inline-block;padding:2px 8px;border-radius:10px;background:rgba(26,115,176,.10);border:1px solid rgba(26,115,176,.22);
@@ -1254,14 +1254,14 @@
                     </div>
                     <div class="unda-switch" id="unda-switch">
                       <div class="field">
-                        <label for="ins-product">壽險商品（可切換比較）</label>
+                        <label for="ins-product" class="unda-switch-title">壽險商品：FPE／UNDA</label>
                         <select id="ins-product">
                           <option value="FPE" selected>FPE 兩年期（預設）</option>
                           <option value="UNDA">UNDA 年年吉祥變額萬能壽險（甲型）</option>
                         </select>
-                        <p class="sync-hint">切到 UNDA：同一預算、同一保額設定，自動分配目標保費與單筆增額，並顯示與 FPE 的效益比較</p>
+                        <p class="sync-hint">FPE vs UNDA 整體效益比較在下方「逐年表」之後，不用切換就看得到。選 UNDA 時，下方另外顯示 UNDA 的保費分配與逐年帳戶價值。</p>
                       </div>
-                      <div class="field hidden" id="unda-rate-field">
+                      <div class="field" id="unda-rate-field">
                         <label for="unda-rate">UNDA 假設投資報酬率（%，預設 6）</label>
                         <input id="unda-rate" type="number" inputmode="decimal" step="any" value="6">
                       </div>
@@ -1327,10 +1327,26 @@
         <p class="note">UNDA 為投資型保險，投資風險由要保人承擔，假設報酬率非保證；帳戶價值依假設報酬率按月複利、已扣前置費用、保單管理費每月 100 元與保險成本（依年齡性別每萬元淨危險保額月費率）。甲型身故保險金＝max(保額, 帳戶價值)；無解約費用，解約金＝帳戶價值。計算引擎與南恩 UND 試算頁相同，依富邦官方試算 Excel 還原（保單條款 UNDX1151012、投保規則 115/10/12），實際以富邦正式建議書為準。</p>
       </section>
 
-      <section class="card hidden" id="cmp-u-card">
+      <section class="card" id="yearly-card">
+        <h2 class="section-title">逐年房貸餘額、FPE 解約金與年度末身故（中分紅）</h2>
+        <p class="yt-meta" id="yt-meta"></p>
+        <p class="yt-swipe-hint">表格欄位較多，可左右滑動查看解約金與年度末身故。</p>
+        <p id="yt-empty" class="placeholder hidden">請先完成上方房產價值與配息試算，即可帶出逐年表。</p>
+        <div class="yt-wrap" id="yt-wrap">
+          <table class="yearly" id="yt-table">
+            <thead><tr><th>保單年度</th><th>年齡</th><th>年底房貸剩餘本金</th><th>FPE 年度末解約金（台幣）</th><th>美元</th><th>年度末身故（含分紅，台幣）</th><th>美元</th></tr></thead>
+            <tbody id="yt-body"></tbody>
+          </table>
+        </div>
+        <p class="note" id="yt-note">紅利非保證，解約金與年度末身故（含分紅）皆依中分紅假設，以臺灣銀行即期賣出匯率換算。每萬美元保額比例換算，與建議書可能有些微差異，實際以建議書為準。數字來源與解約金相同：FPE 快速報價頁引擎 V1.0-1151023。房貸剩餘本金依本息平均攤還、利率不變試算；實際依銀行核貸及還款紀錄為準。</p>
+      </section>
+
+      <section class="card" id="cmp-u-card">
         <h2 class="section-title">FPE vs UNDA 整體效益比較</h2>
         <p class="cmp-u-sum" id="cmp-u-sum"></p>
         <p id="cmp-u-msg" class="placeholder hidden"></p>
+        <p class="cmp-u-hint">同一預算（＝FPE 兩年總繳）、同一保額設定，下表比較 FPE 與 UNDA 的效益；UNDA 依「UNDA 假設投資報酬率」試算（預設 6%，可在這裡修改）。</p>
+        <div class="unda-rate-inline"><label for="unda-rate-cmp">UNDA 假設投資報酬率（%，預設 6）</label><input id="unda-rate-cmp" type="number" inputmode="decimal" step="any" value="6"></div>
         <div class="yt-wrap" id="cmp-u-wrap">
           <table class="yearly cmp-u" id="cmp-u-table">
             <thead id="cmp-u-head"></thead>
@@ -1386,20 +1402,6 @@
         <p class="note">配息不保證，可能來自本金；未計淨值與匯率波動；僅供試算。</p>
       </section>
 
-      <section class="card" id="yearly-card">
-        <h2 class="section-title">逐年房貸餘額、FPE 解約金與年度末身故（中分紅）</h2>
-        <p class="yt-meta" id="yt-meta"></p>
-        <p class="yt-swipe-hint">表格欄位較多，可左右滑動查看解約金與年度末身故。</p>
-        <p id="yt-empty" class="placeholder hidden">請先完成上方房產價值與配息試算，即可帶出逐年表。</p>
-        <div class="yt-wrap" id="yt-wrap">
-          <table class="yearly" id="yt-table">
-            <thead><tr><th>保單年度</th><th>年齡</th><th>年底房貸剩餘本金</th><th>FPE 年度末解約金（台幣）</th><th>美元</th><th>年度末身故（含分紅，台幣）</th><th>美元</th></tr></thead>
-            <tbody id="yt-body"></tbody>
-          </table>
-        </div>
-        <p class="note" id="yt-note">紅利非保證，解約金與年度末身故（含分紅）皆依中分紅假設，以臺灣銀行即期賣出匯率換算。每萬美元保額比例換算，與建議書可能有些微差異，實際以建議書為準。數字來源與解約金相同：FPE 快速報價頁引擎 V1.0-1151023。房貸剩餘本金依本息平均攤還、利率不變試算；實際依銀行核貸及還款紀錄為準。</p>
-      </section>
-
       <section class="card" id="script-card" data-script-view="full">
         <h2 class="section-title title-row"><span class="section-title-text">話術稿</span><label class="oral-switch" title="開啟後話術稿與互動版提詞改用好念的整數與短句；畫面數字與圖表仍為精確數字。下載 PDF 請用下方口語版或精確版按鈕。"><input type="checkbox" data-oral-toggle><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></h2>
         <div class="script-tabs" role="tablist" aria-label="話術稿版本">
@@ -1427,9 +1429,9 @@
     </div>
   </div>
 
-  <link rel="stylesheet" href="unda.css?v=20261209unda">
-  <script src="unda-engine.js?v=20261209unda"></script>
-  <script src="unda.js?v=20261209unda"></script>
+  <link rel="stylesheet" href="unda.css?v=20261209unda2">
+  <script src="unda-engine.js?v=20261209unda2"></script>
+  <script src="unda.js?v=20261209unda2"></script>
   <script src="script-pdf.js?v=20261209pdffit"></script>
   <script src="script-oral.js?v=20261130oral"></script>
   <script src="present-pdf.js?v=20261209pdffit"></script>
