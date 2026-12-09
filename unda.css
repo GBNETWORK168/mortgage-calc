@@ -1,0 +1,18 @@
+/* UNDA 選項與 FPE vs UNDA 比較（只在選 UNDA 時顯示，不進 PDF） */
+.unda-switch { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 10px; padding: 10px 12px; border: 1px dashed #b6d0e2; border-radius: 10px; background: #f6fafd; }
+.unda-switch .field { flex: 1 1 240px; margin: 0; }
+.unda-switch select, .unda-switch input { width: 100%; }
+table.unda-alloc { margin-bottom: 6px; }
+table.unda-alloc th { width: 34%; }
+.unda-note-cell { color: #a33a12; font-weight: 600; }
+.unda-rule { line-height: 1.6; }
+#unda-table tr.unda-lapse td { text-align: center; color: #a33a12; font-weight: 700; background: #fff4ee; }
+table.cmp-u { min-width: 640px; }
+table.cmp-u tbody th { text-align: left; background: #eef5fa; color: #0E4E7A; vertical-align: middle; white-space: normal; min-width: 120px; }
+table.cmp-u td.pn { text-align: center; font-weight: 700; color: #0E4E7A; }
+table.cmp-u tr.diff td { font-weight: 700; border-bottom: 2px solid #c9dbe8; }
+table.cmp-u tr.diff td.pos { color: #1b7a3a; }
+table.cmp-u tr.diff td.neg { color: #b3261e; }
+table.cmp-u tr.hl td { background: #fffbe8 !important; }
+.cmp-u-sum { margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: #eef7ff; color: #0E4E7A; font-weight: 600; line-height: 1.6; }
+@media print { #unda-card, #cmp-u-card, .unda-switch { display: none !important; } }
