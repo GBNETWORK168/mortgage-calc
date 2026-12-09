@@ -25,6 +25,106 @@
     });
   }
 
+
+  /* ===== 匯出共用：字型載入、文字寬度對齊、SVG 字型 ===== */
+  var FONT_SPECS = [
+    '400 16px "Noto Sans TC"', '500 16px "Noto Sans TC"', '700 16px "Noto Sans TC"',
+    '600 16px "Noto Serif TC"', '700 16px "Noto Serif TC"'
+  ];
+  /* SVG 圖會被 html2canvas 轉成獨立圖片再畫入，頁面的 CSS 與網頁字型都帶不進去，
+     所以每個 <text> 都要把字型直接寫在屬性上，改用各系統都有的中文黑體，不要掉到預設襯線體。 */
+  var SVG_FONT = '"PingFang TC","Heiti TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC","Noto Sans CJK JP",sans-serif';
+
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (r) { setTimeout(r, ms); })]);
+  }
+
+  /* 網頁字型（Google Fonts）依字元分段、用到才下載；擷取前先把這些字全部載好，
+     並等 document.fonts.ready，避免排版（用備援字型）和實際繪圖（用網頁字型）字寬不一致。 */
+  function ensureFonts(doc, text) {
+    doc = doc || document;
+    var f = doc.fonts;
+    if (!f || typeof f.load !== "function") return Promise.resolve();
+    var seen = {}, chars = "0123456789,.%+-/()（）：；，。、！？「」『』～~—＝=≥≤ 萬元成歲年月日倍天期次人戶筆";
+    String(text || "").split("").forEach(function (ch) { if (!seen[ch]) { seen[ch] = 1; chars += ch; } });
+    var jobs = FONT_SPECS.map(function (spec) {
+      return f.load(spec, chars).catch(function () { return []; });
+    });
+    return withTimeout(Promise.all(jobs).then(function () { return f.ready; }), 12000).catch(function () {});
+  }
+
+  function stampSvgFonts(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("svg text, svg tspan").forEach(function (t) {
+      t.setAttribute("font-family", SVG_FONT);
+    });
+  }
+
+  /* 已排好版的單行文字：若用「實際繪圖字型」量出來比排版時寬，畫出來就會壓到右邊的字（例如數字壓到「萬」「元」）。
+     這裡逐段量測，太寬的就包進固定寬度的容器並微縮字距，讓畫出來的寬度永遠不超過排版寬度，版面位置不動。 */
+  function fitTextRuns(cloneDoc, root) {
+    if (!cloneDoc || !root) return 0;
+    var win = cloneDoc.defaultView;
+    if (!win) return 0;
+    var ctx = document.createElement("canvas").getContext("2d");
+    var walker = cloneDoc.createTreeWalker(root, 4 /* SHOW_TEXT */, null);
+    var nodes = [], fixed = 0;
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (n) {
+      try {
+        var raw = n.nodeValue;
+        if (!raw || !raw.trim()) return;
+        var el = n.parentElement;
+        if (!el || /^(SCRIPT|STYLE|TEXTAREA|OPTION|NOSCRIPT)$/.test(el.tagName)) return;
+        if (el.closest && (el.closest("svg") || el.closest("[data-pdf-fit]"))) return;
+        var cs = win.getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return;
+        var rg = cloneDoc.createRange();
+        rg.selectNodeContents(n);
+        var rects = rg.getClientRects();
+        if (!rects.length) return;
+        var top0 = rects[0].top, oneLine = true, i;
+        for (i = 1; i < rects.length; i++) if (Math.abs(rects[i].top - top0) > 3 && rects[i].width > 1) { oneLine = false; break; }
+        if (!oneLine) return;
+        var domW = rg.getBoundingClientRect().width;
+        if (!(domW > 2)) return;
+        var text = raw.replace(/\s+/g, " ").trim();
+        if (cs.textTransform === "uppercase") text = text.toUpperCase();
+        else if (cs.textTransform === "lowercase") text = text.toLowerCase();
+        var len = Array.from(text).length;
+        if (!len) return;
+        ctx.font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join(" ");
+        var ls = parseFloat(cs.letterSpacing) || 0;
+        var drawW = ctx.measureText(text).width + ls * len;
+        var over = drawW - domW;
+        if (over <= 0.75 || over > drawW * 0.4) return;
+        var fs = parseFloat(cs.fontSize) || 16;
+        var newLs = ls - over / len;
+        if (newLs < -0.28 * fs) newLs = -0.28 * fs;
+        var span = cloneDoc.createElement("span");
+        span.setAttribute("data-pdf-fit", "1");
+        span.style.cssText = "display:inline-block;white-space:nowrap;overflow:visible;vertical-align:baseline;" +
+          "width:" + domW.toFixed(2) + "px;letter-spacing:" + newLs.toFixed(3) + "px;";
+        n.parentNode.insertBefore(span, n);
+        span.appendChild(n);
+        fixed++;
+      } catch (e) {}
+    });
+    return fixed;
+  }
+
+  /* html2canvas onclone 共用：字型、SVG 字型、文字寬度對齊 */
+  async function prepareClone(cloneDoc, root) {
+    await ensureFonts(cloneDoc, root ? root.textContent : "");
+    stampSvgFonts(root);
+    var css = cloneDoc.createElement("style");
+    css.textContent = "*{font-variant-numeric:normal!important;font-feature-settings:normal!important;font-kerning:auto}";
+    (root && root.parentNode ? root : cloneDoc.body).appendChild(css);
+    var fixed = fitTextRuns(cloneDoc, root || cloneDoc.body);
+    try { (window.__pdfFitLog = window.__pdfFitLog || []).push(fixed); } catch (e) {}
+    return fixed;
+  }
+
   function waitImages(root) {
     var imgs = root.querySelectorAll("img");
     var list = [];
@@ -172,6 +272,17 @@
     return el.getBoundingClientRect().height;
   }
 
+  /* 目前頁面內容已佔用的高度（含最後一個元素的下邊距）。
+     過去用「元素高度加固定數字」估算，標題（.sp-sec）上下邊距沒算進去，累積幾段後內容會超出頁面、壓到頁尾。 */
+  function usedNow(body) {
+    var last = body.lastElementChild;
+    if (!last) return 0;
+    var bcs = window.getComputedStyle(body);
+    var top = body.getBoundingClientRect().top + (parseFloat(bcs.paddingTop) || 0);
+    var lcs = window.getComputedStyle(last);
+    return last.getBoundingClientRect().bottom - top + (parseFloat(lcs.marginBottom) || 0);
+  }
+
   function splitTextToFit(who, text, maxH, body) {
     if (!text || maxH < 36) return { fit: "", rest: text };
     var probe = makeLine(who, text);
@@ -244,7 +355,7 @@
     if (opts.cards && opts.cards.length) {
       var cards = makeCards(opts.cards);
       body.appendChild(cards);
-      used += measureH(cards) + 14;
+      used = usedNow(body);
     }
 
     var parts = (opts.parts || []).slice();
@@ -266,7 +377,7 @@
           used = 0;
           continue;
         }
-        used += h;
+        used = usedNow(body);
         i++;
         continue;
       }
@@ -280,7 +391,7 @@
         }
         el = makeStep(p.step, p.text);
         body.appendChild(el);
-        used += measureH(el) + 6;
+        used = usedNow(body);
         i++;
         continue;
       }
@@ -294,7 +405,7 @@
         used = 0;
         remaining = max;
       }
-      var split = splitTextToFit(who, text, remaining, body);
+      var split = splitTextToFit(who, text, remaining - 6, body);
       if (!split.fit) {
         if (used > 0) {
           page = newPage(true);
@@ -307,7 +418,7 @@
       }
       el = makeLine(who, split.fit);
       body.appendChild(el);
-      used += measureH(el) + 6;
+      used = usedNow(body);
       if (split.rest) {
         parts[i] = { who: who, text: split.rest };
         continue;
@@ -320,7 +431,7 @@
       disc.className = "sp-disc";
       disc.textContent = opts.disclaimer;
       body.appendChild(disc);
-      if (used + measureH(disc) + 8 > max && pages.length) {
+      if (usedNow(body) + 4 > max && pages.length) {
         body.removeChild(disc);
         page = newPage(true);
         body = page.querySelector(".sp-body");
@@ -506,7 +617,8 @@
       injectCss();
       built = buildPages(opts);
       await waitImages(built.stage);
-      await new Promise(function (r) { setTimeout(r, 80); });
+      await ensureFonts(document, built.stage.textContent);
+      await new Promise(function (r) { setTimeout(r, 120); });
 
       var jpegs = [];
       for (var i = 0; i < built.pages.length; i++) {
@@ -516,7 +628,11 @@
           backgroundColor: "#F7FBFE",
           width: PAGE_W,
           height: PAGE_H,
-          logging: false
+          logging: false,
+          onclone: function (doc, el) {
+            var pg = el && el.classList && el.classList.contains("sp-page") ? el : doc.querySelector(".sp-page");
+            return prepareClone(doc, pg);
+          }
         });
         jpegs.push(await canvasToJpeg(canvas, 0.92));
       }
@@ -597,6 +713,10 @@
     todayYMD: todayYMD,
     loadHtml2Canvas: function () { return loadScript("vendor/html2canvas.min.js"); },
     canvasToJpeg: canvasToJpeg,
+    ensureFonts: ensureFonts,
+    prepareClone: prepareClone,
+    fitTextRuns: fitTextRuns,
+    stampSvgFonts: stampSvgFonts,
     saveBlob: saveBlob
   };
 })();

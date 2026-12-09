@@ -300,6 +300,8 @@
 
       var n = pageCount(root);
       if (!n) throw new Error("沒有互動版頁面可匯出");
+      /* 把所有頁面用到的網頁字型先載好（Google Fonts 依字元分段、用到才載），否則排版與繪圖字寬會不一致 */
+      await ScriptPdf.ensureFonts(document, root.textContent);
 
       var jpegs = [];
       var i;
@@ -352,6 +354,10 @@
               var freeze = doc.createElement("style");
               freeze.textContent = ".pv.pv-export,.pv.pv-export *{animation:none!important;transition:none!important}";
               pv.appendChild(freeze);
+              /* 給客戶看的成品：「當場調整」的拉桿與 +／− 改成純數值呈現 */
+              pv.querySelectorAll(".pv-ctrl h3").forEach(function (h) { h.textContent = "試算條件"; });
+              /* 字型載入、SVG 字型、文字寬度對齊（避免單位壓到數字、文字被切） */
+              return ScriptPdf.prepareClone(doc, pv);
             };
           })(CAP_W, capH)
         });

@@ -185,6 +185,23 @@ html.pv-lock body { position: fixed !important; width: 100% !important; right: 0
 .pv.pv-export .pv-foot { justify-content: space-between !important; }
 .pv.pv-export details.pv-cue > *:not(summary) { display: none !important; height: 0 !important; overflow: hidden !important; }
 
+/* html2canvas 把 gradient 裡的 transparent 當成透明黑，漸層邊緣會變灰霧；匯出時改用同色 0 透明度 */
+.pv.pv-export {
+  background: radial-gradient(900px 420px at 85% -80px, rgba(167,214,240,.6) 0%, rgba(167,214,240,0) 70%),
+              radial-gradient(700px 380px at 0% 60px, rgba(196,226,244,.75) 0%, rgba(196,226,244,0) 65%),
+              linear-gradient(180deg, #E4F3FA 0%, #F4FAFD 40%, #EEF7FC 100%) !important;
+}
+/* —— 匯出 PDF 的通用防跑版規則 ——
+   1) 拉桿與 +／− 是操作元件，PDF 只留名稱與數值（避免被裁切、也不像可操作的畫面）。
+   2) 關閉 tabular-nums 等字型特性：html2canvas 的 canvas 繪圖不支援，會和排版寬度不一致。
+   3) 數字後面的單位固定留一點間距、不換行；柱圖／長條內文字不換行也不被裁切。 */
+.pv.pv-export .pv-sl-row { display: none !important; }
+.pv.pv-export .pv-seg button:not(.on) { display: none !important; }
+.pv.pv-export .pv-sl { padding: 8px 0 8px !important; }
+.pv.pv-export, .pv.pv-export * { font-variant-numeric: normal !important; font-feature-settings: normal !important; }
+.pv.pv-export .pv-stat .v, .pv.pv-export .pv-sl-val { white-space: nowrap !important; }
+.pv.pv-export .pv-stat .v small { margin-left: 4px !important; }
+
 /* 小資互動版第 2 頁：簡化滾雪球柱（僅用於 present-div.js，不影響房產頁圖表） */
 .pv-snow { min-width: 0; }
 .pv-snow-chart { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
