@@ -16,10 +16,11 @@ const ann=o.prem*n,hd=hpDisc(ann),coi=o.sex==='M'?COI_M:COI_F,A=o.typ==='A';
 const reg=o.reg&&o.reg.amt>0?o.reg:null;
 const lump=o.lump&&o.lump.amt>0?o.lump:(o.single>0?{amt:o.single,s:1,e:1}:null);
 const lumpMax=o.lumpMax==null?Infinity:o.lumpMax;
-const csched=(y,m)=>{if(y>o.years||!months.includes(m))return 0;if(n===12&&y===1&&m===1)return o.prem*2;if(n===12&&y===1&&m===2)return 0;return o.prem;};
-let C=0,E=o.face,H=0,cumB=0,cumO=0,cumCs=0,cumP=0,cumQ=0,Pprev=0,yO=0,yP=0,yQ=0,lastPayO=0,y=1,m=1,a=o.age,first=true;const out=[];let acc={prem:0,coi:0,exp:0,div:0,reg:0,lump:0};
+const csched=(y,m)=>{if(y>o.years||!months.includes(m))return 0;if(o.tpSched&&n===1)return (y>=o.tpSched.s&&y<=o.tpSched.e)?o.tpSched.amt:0;if(n===12&&y===1&&m===1)return o.prem*2;if(n===12&&y===1&&m===2)return 0;return o.prem;};
+let divCap=0,divTot=0,divOut=null;let C=0,E=o.face,H=0,cumB=0,cumO=0,cumCs=0,cumP=0,cumQ=0,Pprev=0,yO=0,yP=0,yQ=0,lastPayO=0,y=1,m=1,a=o.age,first=true;const out=[];let acc={prem:0,coi:0,exp:0,div:0,reg:0,lump:0};
 const rate=(cum,f)=>Math.max(SCH[Math.min(6,Math.max(1,Math.ceil(cum/ann)))-1]-hd-(f?(o.pd1!=null?o.pd1:o.pd):(o.pd2!=null?o.pd2:o.pd)),0);
 for(let g=0;g<1400;g++){
+ if(o.divPay&&m===1&&y>=o.divPay.s&&y<=o.divPay.e&&C>0){const want=o.divPay.amt;let d=Math.min(want,divCap);if(C-d<10000)d=Math.max(0,C-10000);d=Math.floor(d);divOut={want,paid:d,cap:divCap};divCap-=d;C-=d;divTot+=d;}
  const Cs=csched(y,m);cumCs+=Cs;
  const F=Cs-rnd(Cs*SCH[Math.min(6,Math.max(1,Math.ceil(cumCs/ann)))-1]);
  const Ds=(lump&&y>=lump.s&&y<=Math.min(lump.e,o.years))?lump.amt:0;const Gs=Ds-rnd(Ds*exRate(lump?lump.amt:0));
@@ -30,6 +31,7 @@ for(let g=0;g<1400;g++){
  else{
   if(O){const AM=A?Math.max(C+F,E):E+C+F;if(C===0||rnd((C+F)*X,8)>rnd(AM,8)||y>o.years||H+o.prem*(n===12?1:1)>6e7)O=0;}
   if(months.includes(m))lastPayO=O;
+  if(o.divPay&&m===1&&divOut){if(O>0){O=divOut.paid;}else{C+=divOut.paid;divCap+=divOut.paid;divTot-=divOut.paid;divOut.paid=0;divOut.rejected=true;}}
   const AO=(n===12&&y===1&&m<=2)?1:((n===12?O:lastPayO)===o.prem?1:0);
   if(Ds){const done=yP>=lump.amt;const G2=done?0:Gs;const s=C+F+G2;const AQ=A?Math.max(s,E):E+s;
    if(!(AO===0||rnd(s*X,8)>rnd(AQ,8)||H+Cs+(done?0:Ds)>6e7||(yO+O)*100<yP+yQ+(done?0:Ds)||done))P=Ds;}
@@ -42,6 +44,7 @@ for(let g=0;g<1400;g++){
  const Z=first?(A?o.face-(O+P+Q-U):o.face):(A?Math.max(E-AC,0):E);
  const AB=(first||AC>0)?rnd(Z*coi[Math.min(a,110)]):0;
  let AJ=(AC-AB)*Math.pow(1+o.rate,1/12);
+ divCap=Math.max(0,divCap+(AJ-(AC-AB)));
  const dv=o.dy>0?rnd(Math.max(AJ,0)*o.dy/12):0; AJ-=dv;
  let AG=0,B=0;
  if(m===12){const w=(o.wd||[]).find(w=>w.s<=y&&y<=w.e);if(w){AG=w.pct?rnd(Math.max(AJ,0)*w.pct):rnd(w.amt);}
@@ -51,7 +54,7 @@ for(let g=0;g<1400;g++){
  const D=Cn===0?0:rnd(A?Math.max(Cn,En):En+Cn);
  acc.adm=(acc.adm||0)+V;acc.tgt=(acc.tgt||0)+O;acc.prem+=O+P+Q;acc.reg+=Q;acc.lump+=P;acc.coi+=AB;acc.exp+=U;acc.div+=dv;
  C=Cn;E=En;first=false;
- if(m===12){out.push({y,age:a,prem:acc.prem,reg:acc.reg,lump:acc.lump,cum:H,wd:B,want:AG,av:rnd(C),death:D,face:E,coi:acc.coi,exp:acc.exp,div:acc.div,adm:acc.adm||0,tgt:acc.tgt||0});acc={prem:0,coi:0,exp:0,div:0,reg:0,lump:0};
+ if(m===12){out.push({y,age:a,prem:acc.prem,reg:acc.reg,lump:acc.lump,cum:H,wd:B,want:AG,av:rnd(C),death:D,face:E,coi:acc.coi,exp:acc.exp,div:acc.div,adm:acc.adm||0,tgt:acc.tgt||0,divPaid:divTot,divOut:divOut});divOut=null;acc={prem:0,coi:0,exp:0,div:0,reg:0,lump:0};
   if(C===0||a+1>=111)break;y++;m=1;a++;}else m++;
 }return out;}
 

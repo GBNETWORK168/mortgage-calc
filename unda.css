@@ -25,3 +25,4 @@ table.cmp-u tr.hl td { background: #fffbe8 !important; }
 .unda-rate-inline input { width: 120px; padding: 6px 8px; border: 1.5px solid #1a73b0; border-radius: 8px; font-size: 1rem; }
 .cmp-u-hint { margin: 0 0 8px; color: #33566e; line-height: 1.6; }
 #cmp-u-msg { padding: 14px 12px; border-radius: 10px; background: #fff7ef; color: #a33a12; font-weight: 700; }
+table.cmp-u tbody th .cmp-sub { display: block; margin-top: 4px; font-size: 0.78rem; font-weight: 600; color: #a33a12; white-space: normal; line-height: 1.4; }

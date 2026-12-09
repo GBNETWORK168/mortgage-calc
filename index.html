@@ -975,7 +975,7 @@
 </head>
 <body>
   <!-- 版本號（像旅平險網站那樣的小徽章）。改版時執行 python3 bump_version.py 同步更新兩頁，見 README.md -->
-  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/09 13:17">版本 115/12/09 13:17</span>
+  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/09 13:32">版本 115/12/09 13:32</span>
   <style>
     /* 版本徽章：放在最上方「登入者／登出」列的左側；沒有那一列時放在標題上方。不在互動版 #pv 內，所以不會進 PDF */
     .build-ver-top{display:inline-block;padding:2px 8px;border-radius:10px;background:rgba(26,115,176,.10);border:1px solid rgba(26,115,176,.22);
@@ -1265,6 +1265,11 @@
                         <label for="unda-rate">UNDA 假設投資報酬率（%，預設 6）</label>
                         <input id="unda-rate" type="number" inputmode="decimal" step="any" value="6">
                       </div>
+                      <div class="field" id="unda-payyears-field">
+                        <label for="unda-payyears">UNDA 目標保費繳費年期（年，預設＝房貸年期）</label>
+                        <input id="unda-payyears" type="number" inputmode="numeric" min="1" step="1" value="30" data-follows-loan="1">
+                        <p class="sync-hint" id="unda-payyears-hint"></p>
+                      </div>
                     </div>
                     <div class="fpe-warn hidden" id="fpe-warn" role="alert">
                       <p class="fw-main">⚠️ 可運用資金不足規劃足額需求</p>
@@ -1316,7 +1321,7 @@
         <h2 class="section-title">UNDA 規劃：目標保費與單筆增額自動分配</h2>
         <p id="unda-msg" class="placeholder hidden"></p>
         <table class="summary unda-alloc"><tbody id="unda-alloc"></tbody></table>
-        <p class="note unda-rule">分配規則：預算與 FPE 兩年總繳相同，分 2 年、每年一半投入（與 FPE 兩年期繳同時點），第 3 年起不再繳費。基本保額＝目標壽險保障 × 保額與壽險比例（以千元進位）。目標保費前置費用較高（第 1–5 年 60%／35%／25%／15%／15%，金融機構轉帳再減 1%），單筆增額保費只收 5%（單次 200 萬以上 4%），所以目標保費取法規最低：「保額 ÷ 該年齡最高倍數」與年繳最低 24,000 兩者較高（百元進位），其餘全部放單筆增額。單筆增額每年不得超過目標保費 100 倍，且投入後「帳戶價值 × 最低比率（30 歲以下 190%、31–40 歲 160%、41–50 歲 140%、51–60 歲 120%、61–70 歲 110%）」不得超過保額；超過的部分改投入配息。若預算連最低目標保費都不夠，就以每年預算當目標保費、保額降為「目標保費 × 最高倍數」。</p>
+        <p class="note unda-rule">分配規則：預算與 FPE 兩年總繳相同，UNDA 在第 1 年一次全部投入（FPE 仍是兩年期、分兩年繳）。第 1 年投入＝目標保費第 1 期＋其餘全部單筆增額。目標保費取法規最低：「保額 ÷ 該年齡最高倍數」與年繳最低 24,000 兩者較高（百元進位），之後每年續繳同樣金額，繳到「目標保費繳費年期」為止（預設＝房貸年期，最多到 110 歲）。第 2 年起的續期目標保費，由 UNDA 保單帳戶內選擇的配息型投資標的配息（現金給付）支付：帳戶依假設報酬率（含配息）產生的投資收益累積為可撥出配息，每年初從帳戶撥出等於目標保費的金額，再當作目標保費繳回保單並扣目標保費前置費用率（第 2 年 35%、第 3 年 25%、第 4–5 年 15%、第 6 年起 0%，轉帳再減 1%）；若該年可撥出配息不足，只繳實際配息額度並在上方註明（6% 假設下通常足夠）。房產活化外部「剩餘投入配息」的配息現金流兩案相同，不扣續期目標保費。單筆增額保費依單次金額級距收費（未滿 200 萬 5%、200–500 萬 4%、500–1,000 萬 3%、1,000 萬以上 2.5%），所以目標保費取最低。單筆增額不得超過目標保費 100 倍，且投入後「帳戶價值 × 最低比率（30 歲以下 190%、31–40 歲 160%、41–50 歲 140%、51–60 歲 120%、61–70 歲 110%）」不得超過保額；超過的部分改投入配息。若預算連最低目標保費都不夠，就以全部預算當目標保費、保額降為「目標保費 × 最高倍數」。基本保額＝目標壽險保障 × 保額與壽險比例（以千元進位）。</p>
         <p class="yt-meta" id="unda-meta"></p>
         <div class="yt-wrap" id="unda-wrap">
           <table class="yearly" id="unda-table">
@@ -1347,6 +1352,7 @@
         <p id="cmp-u-msg" class="placeholder hidden"></p>
         <p class="cmp-u-hint">同一預算（＝FPE 兩年總繳）、同一保額設定，下表比較 FPE 與 UNDA 的效益；UNDA 依「UNDA 假設投資報酬率」試算（預設 6%，可在這裡修改）。</p>
         <div class="unda-rate-inline"><label for="unda-rate-cmp">UNDA 假設投資報酬率（%，預設 6）</label><input id="unda-rate-cmp" type="number" inputmode="decimal" step="any" value="6"></div>
+        <div class="unda-rate-inline"><label for="unda-payyears-cmp">UNDA 目標保費繳費年期（年，預設＝房貸年期）</label><input id="unda-payyears-cmp" type="number" inputmode="numeric" min="1" step="1" value="30" data-follows-loan="1"></div>
         <p class="yt-swipe-hint">表格欄位較多，可左右滑動查看第 20 年、貸款期末與 65 歲。</p>
         <div class="yt-wrap" id="cmp-u-wrap">
           <table class="yearly cmp-u" id="cmp-u-table">
@@ -1354,7 +1360,7 @@
             <tbody id="cmp-u-body"></tbody>
           </table>
         </div>
-        <p class="note">差額＝UNDA − FPE。FPE 為美元分紅保單，解約金與身故保障依中分紅（紅利非保證）、臺灣銀行即期賣出匯率換算，資料只到第 30 年；UNDA 為新台幣投資型保單，依上方假設報酬率試算（非保證）。FPE 屬傳統型保單，費用內含於保費、不另揭露，可用「已繳保費 − 解約金」看成本；UNDA 累計費用＝前置／增額費用＋保單管理費＋保險成本。剩餘投入配息兩案相同，依上方配息率每年配息、不複利。</p>
+        <p class="note">差額＝UNDA − FPE。FPE 為美元分紅保單，解約金與身故保障依中分紅（紅利非保證）、臺灣銀行即期賣出匯率換算，資料只到第 30 年；UNDA 為新台幣投資型保單，依上方假設報酬率試算（非保證）。FPE 屬傳統型保單，費用內含於保費、不另揭露，可用「已繳保費 − 解約金」看成本；UNDA 累計費用＝前置／增額費用＋保單管理費＋保險成本。剩餘投入配息兩案相同，依上方配息率每年配息、不複利，不扣 UNDA 續期目標保費。UNDA 第 1 年一次投入＝同一預算（目標保費第 1 期＋單筆增額）；第 2 年起每年的目標保費由 UNDA 帳戶內配息型標的的配息撥出再繳回（已在帳戶價值中扣除撥出與前置費用），客戶不用另外拿錢，所以「累計已繳保費」UNDA 會逐年增加。FPE 兩年期分兩年繳，第 1 年以一半計。</p>
       </section>
 
       <section class="card" id="stress-card">
@@ -1430,9 +1436,9 @@
     </div>
   </div>
 
-  <link rel="stylesheet" href="unda.css?v=20261209unda2">
-  <script src="unda-engine.js?v=20261209unda2"></script>
-  <script src="unda.js?v=20261209unda2"></script>
+  <link rel="stylesheet" href="unda.css?v=20261209unda4">
+  <script src="unda-engine.js?v=20261209unda4"></script>
+  <script src="unda.js?v=20261209unda4"></script>
   <script src="script-pdf.js?v=20261209pdffit"></script>
   <script src="script-oral.js?v=20261130oral"></script>
   <script src="present-pdf.js?v=20261209pdffit"></script>
