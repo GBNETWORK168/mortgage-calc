@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""改版時更新頁面最上方的版本號（index.html 與 dividend.html 同步）。
+"""改版時更新頁面最上方的版本號（index.html、dividend.html 與 uos.html 同步）。
 用法：
   python3 bump_version.py            # 用現在的台北時間
   python3 bump_version.py 12:50      # 指定今天的時:分（台北時間）
@@ -24,7 +24,7 @@ if not re.fullmatch(r"\d{3}/\d{2}/\d{2} \d{2}:\d{2}", ver):
     sys.exit("格式錯誤，應為 115/12/09 12:50")
 
 pat = re.compile(r'(<span class="build-ver-top" id="buildVersion" data-build-version=")[^"]*(">版本 )[^<]*(</span>)')
-for f in ("index.html", "dividend.html"):
+for f in ("index.html", "dividend.html", "uos.html"):
     s = open(f, encoding="utf-8").read()
     s2, n = pat.subn(lambda m: m.group(1) + ver + m.group(2) + ver + m.group(3), s)
     if n != 1:
