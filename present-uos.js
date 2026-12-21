@@ -300,7 +300,7 @@
     slot(0, "cue").innerHTML = cueHtml(secOpen && secOpen.parts);
 
     /* 2 配置：月付 → 打平所需 UOS 躉繳保費 → 還剩多少 */
-    var u1FeePct = Math.round((m.uos1FeeRate || 0) * 100);
+    var u1DivBaseS = "約 " + wan(m.uos1DivBaseWan != null ? m.uos1DivBaseWan : (m.uos1NetWan || 0) * 0.9);
     var u1NetS = "約 " + wan(m.uos1NetWan || 0);
     var u1FaceS = wan(m.uos1FaceWan || 0);
     slot(1, "title").innerHTML = m.insufficient
@@ -308,22 +308,22 @@
       : "UOS 躉繳 <em>" + esc(needS) + "</em> 就能打平月付，<br>還剩 <em>" + esc(leftS) + "</em> 可以運用";
     slot(1, "ask").innerHTML = asks(["原本沒有房貸，現在用真鑫富 UOS 甲型配息來付月付，大概要躉繳多少？", "用了" + needS + "之後，是不是還有剩？"]);
     var divPrin = m.divPrinWan || m.loanWan;
-    var divMonth = m.uosDivPrinMonthDiv != null ? m.uosDivPrinMonthDiv : (divPrin * 10000 * (1 - (m.uos1FeeRate || 0)) * m.divRatePct / 100 / 12);
+    var divMonth = m.uosDivPrinMonthDiv != null ? m.uosDivPrinMonthDiv : (divPrin * 10000 * 0.855 * m.divRatePct / 100 / 12);
     var gap = Math.round(divMonth) - m.payRound;
-    var segs2 = [{ v: Math.min(m.needWan, m.loanWan), c: C.blue, l: "UOS 打平配置（含費用）", t: needS }, { v: m.leftoverWan, c: C.green, l: "可靈活運用資金", t: leftS }];
+    var segs2 = [{ v: Math.min(m.needWan, m.loanWan), c: C.blue, l: "UOS 打平配置（含手續費）", t: needS }, { v: m.leftoverWan, c: C.green, l: "可靈活運用資金", t: leftS }];
     var needRatio = m.needWan / m.loanWan * 100;
     slot(1, "viz").innerHTML =
       '<div class="pv-card"><h3>每月房貸 vs UOS 甲型配息</h3>' +
       vbars([{ v: m.payRound, c: "#7FA9C6", t: yuanShort(m.payRound) + " 元", l: "每月房貸月付", l2: pct(m.annualPct) + "・" + m.years + " 年" },
-             { v: Math.round(m.uos1MonthDiv || m.payRound), c: C.blue, t: yuanShort(m.uos1MonthDiv || m.payRound) + " 元", l: "UOS 打平配置配息", l2: "淨額 " + wan(m.uos1NetWan || 0) + " × " + pct(m.divRatePct) },
+             { v: Math.round(m.uos1MonthDiv || m.payRound), c: C.blue, t: yuanShort(m.uos1MonthDiv || m.payRound) + " 元", l: "UOS 打平配置配息", l2: "配息本金 " + wan(m.uos1DivBaseWan != null ? m.uos1DivBaseWan : 0) + " × " + pct(m.divRatePct) },
              { v: Math.round(divMonth), c: gap >= 0 ? C.green : C.red, t: yuanShort(divMonth) + " 元", l: "你選的 UOS 配置", l2: "躉繳 " + wan(divPrin) + "（扣費後）" }]) +
       '<p class="pv-big">' + (gap > 0 ? "UOS 躉繳 " + esc(wan(divPrin)) + "，每月可多出 <em>" + esc(yuan(gap)) + "</em>" : gap < 0 ? "UOS 躉繳 " + esc(wan(divPrin)) + "，每月還需自付 <em>" + esc(yuan(-gap)) + "</em>" : "每月剛好打平") + "</p>" +
-      '<p class="cap">打平 UOS 躉繳 ' + esc(needS) + '（保費費用 ' + u1FeePct + '%，實際投入 ' + esc(u1NetS) + '）；甲型基本保額 ' + esc(u1FaceS) + '，第 1 年月均保險成本約 ' + esc(yuan(m.uos1CoiMonth || 0)) + '（從帳戶價值扣除，無每月管理費）。</p></div>' +
+      '<p class="cap">打平 UOS 躉繳 ' + esc(needS) + '（已扣 5% 手續費，淨投入 ' + esc(u1NetS) + '；且 10% 配置非配息標的 → 實際配息本金為 85.5%，' + esc(u1DivBaseS) + '）；甲型基本保額 ' + esc(u1FaceS) + '，第 1 年月均保險成本約 ' + esc(yuan(m.uos1CoiMonth || 0)) + '（從帳戶價值扣除，無每月管理費）。</p></div>' +
       '<div class="pv-card"><h3>' + esc(loanS) + ' 怎麼切</h3><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:center">' +
       donut(segs2, loanS, "可貸金額") + legend(segs2.concat([{ c: "transparent", l: "UOS 打平配置比例", t: m.insufficient ? "超過 100%" : fmtPct(needRatio) }])) + "</div></div>" +
       '<div class="pv-card"><div class="pv-stats two">' +
       stat("一年要還房貸", yuanShort(m.yearYuan), "元") +
-      stat("UOS 打平躉繳（含 " + u1FeePct + "% 費用）", wanNum(m.needWan), "萬", "hl") +
+      stat("UOS 打平躉繳（配息本金 85.5%）", wanNum(m.needWan), "萬", "hl") +
       "</div></div>";
     slot(1, "cue").innerHTML = cueHtml(planA.length ? planA : (secPlan && secPlan.parts));
 
@@ -403,11 +403,11 @@
         "</div></div>" +
         '<div class="pv-card"><h3>同一間房子，兩種結果</h3>' + lineChart(xs4, ser4, { h: 280 }) + keyRow(ser4) +
         '<p class="pv-big">' + horizon + " 年後，零用金累積約 <em>" + esc(wan(pocketY * horizon / 10000)) + "</em></p>" +
-        '<p class="cap">每年約 ' + esc(yuan(pocketY)) + "（含剩餘 UOS 扣 " + Math.round((m.uos2FeeRate || 0) * 100) + "% 費用後配息）；65 歲每月配息推估以配息率 " + esc(pct(m.divRatePct)) + "、回存扣 5% 手續費複利推估。</p></div>";
+        '<p class="cap">每年約 ' + esc(yuan(pocketY)) + "（含剩餘 UOS 扣 5% 手續費、10% 配置非配息標的後，以實際配息本金 85.5% 計算的配息）；65 歲每月配息推估以配息率 " + esc(pct(m.divRatePct)) + "、回存扣 5% 手續費複利推估。</p></div>";
     }
     slot(3, "cue").innerHTML = cueHtml(secSum && secSum.parts);
 
-    /* 5 風險：反對問題＋五步驟（以 UOS 實際投入淨額計算壓力配息） */
+    /* 5 風險：反對問題＋五步驟（以 UOS 實際配息本金（投入 × 0.95 × 0.9）計算壓力配息） */
     var st = m.stress;
     slot(4, "title").innerHTML = "風險是真的，<br>我們<em>直接算給你看</em>";
     slot(4, "ask").innerHTML = asks(["這樣有什麼風險嗎？", "利息不會波動嗎？", "配息如果變少怎麼辦？"]);
@@ -417,7 +417,7 @@
       var html5 = '<div class="pv-card"><h3>利率 ' + esc(st.bumpS) + "、UOS 配息降到 " + esc(pct(st.stressDivPct)) + " 時</h3>" +
         vbars([{ v: st.pay, c: "#7FA9C6", t: yuanShort(st.pay), l: "原本月付", l2: st.rateS },
                { v: st.newPay, c: st.rateExtra > 0 ? C.red : C.green, t: yuanShort(st.newPay), l: "利率變動後月付", l2: st.newRatePlain },
-               { v: st.stressDiv, c: C.blue, t: yuanShort(st.stressDiv), l: "UOS 壓力下配息", l2: "淨額 × " + pct(st.stressDivPct) },
+               { v: st.stressDiv, c: C.blue, t: yuanShort(st.stressDiv), l: "UOS 壓力下配息", l2: "配息本金 × " + pct(st.stressDivPct) },
                { v: st.moatDiv, c: C.green, t: yuanShort(st.moatDiv), l: "護城河 UOS 配息", l2: st.moatS }], { h: 300 }) +
         '<div class="pv-stats" style="margin-top:8px">' +
         stat("利率變動 多繳／月", st.rateExtra > 0 ? yuanShort(st.rateExtra) : (st.rateExtra < 0 ? "少繳 " + yuanShort(-st.rateExtra) : "0"), "元", st.rateAbs ? "ok" : "warn") +

@@ -1112,7 +1112,7 @@
 </head>
 <body>
   <!-- 版本號（像旅平險網站那樣的小徽章）。改版時執行 python3 bump_version.py 同步更新兩頁，見 README.md -->
-  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/19 11:09">版本 115/12/19 11:09</span>
+  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/21 10:49">版本 115/12/21 10:49</span>
   <style>
     /* 版本徽章：放在最上方「登入者／登出」列的左側；沒有那一列時放在標題上方。不在互動版 #pv 內，所以不會進 PDF */
     .build-ver-top{display:inline-block;padding:2px 8px;border-radius:10px;background:rgba(26,115,176,.10);border:1px solid rgba(26,115,176,.22);
@@ -1275,7 +1275,7 @@
           <div class="field">
             <label for="div-principal" class="label-row">UOS 躉繳保費配置（萬元） <button type="button" class="sync-link" id="sync-principal">同房貸金額</button></label>
             <input id="div-principal" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 1000" value="1000">
-            <p class="sync-hint" id="sync-hint">隨房貸金額同步（前收保費費用 2%～5%，免每月管理費）</p>
+            <p class="sync-hint" id="sync-hint">隨房貸金額同步（扣 5% 手續費，且 10% 配置非配息標的；免每月管理費）</p>
           </div>
           <div class="field">
             <label for="div-rate">配息年化報酬率（%）</label>
@@ -1288,7 +1288,7 @@
           </div>
           <div id="div-results">
             <div class="result-card">
-              <p class="result-label">所選 UOS 配置每月直接匯入配息（扣保費費用後）</p>
+              <p class="result-label">所選 UOS 配置每月直接匯入配息（依實際配息本金 85.5% 計算）</p>
               <p class="result-amount" id="div-monthly">—</p>
               <div class="metrics">
                 <div class="metric">
@@ -1306,8 +1306,8 @@
                 <span class="pct" id="div-breakeven-pct"></span>
                 <span class="amt" id="div-breakeven-amt"></span>
                 <div class="uos-detail-grid" id="uos-be-details">
-                  <div class="uos-detail-item"><b>保費費用率／費用金額</b><span id="uos-be-fee">—</span></div>
-                  <div class="uos-detail-item"><b>實際投入淨額</b><span id="uos-be-net">—</span></div>
+                  <div class="uos-detail-item"><b>手續費 5%／金額</b><span id="uos-be-fee">—</span></div>
+                  <div class="uos-detail-item"><b>扣 5% 手續費後淨投入／實際配息本金</b><span id="uos-be-net">—</span></div>
                   <div class="uos-detail-item"><b>UOS 甲型基本保額（範圍）</b><span id="uos-be-face">—</span></div>
                   <div class="uos-detail-item"><b>第 1 年月均保險成本 COI</b><span id="uos-be-coi">—</span></div>
                 </div>
@@ -1319,9 +1319,32 @@
                 </p>
               </div>
             </div>
-            <p class="note">UOS 保費費用分級：未滿 200 萬 5%、200–500 萬 4%、500–1,000 萬 3%、1,000 萬以上 2%。配息率非保證，實際以標的公告與淨值為準。</p>
+            <p class="note" id="uos-sel-detail" style="font-weight:600;color:#0E4E7A">—</p>
+            <p class="note" id="uos-sel-note">UOS 配息算法：已扣 5% 手續費，且 10% 配置非配息標的 → 實際配息本金為投入本金的 85.5%。配息率非保證，實際以標的公告與淨值為準。</p>
           </div>
           <p id="div-empty" class="placeholder hidden">請輸入大於 0 的 UOS 躉繳保費與年化報酬率。</p>
+        </section>
+
+        <section class="card" id="vcct-card">
+          <h2 class="section-title">VCCT 一般投資商品對照</h2>
+          <p class="fund-hint">VCCT 是一般投資的商品（不是壽險保障型商品），用來和左側真鑫富 UOS 甲型的配息比較。以同樣的「UOS 躉繳保費配置」金額與「配息年化報酬率」試算，依階梯手續費扣除後的淨投入計算配息。</p>
+          <div class="result-card" id="vcct-results">
+            <p class="result-label">VCCT 每月配息（扣階梯手續費後）</p>
+            <p class="result-amount" id="vcct-monthly">—</p>
+            <div class="metrics">
+              <div class="metric"><b>每年配息</b><span id="vcct-yearly">—</span></div>
+              <div class="metric"><b>對照房貸月付</b><span id="vcct-vs-pay">—</span></div>
+            </div>
+            <p id="vcct-gap" class="gap-line hidden"></p>
+            <p class="note" id="vcct-detail" style="font-weight:600;color:#0E4E7A;text-align:left">—</p>
+            <div id="vcct-breakeven" class="breakeven hidden">
+              <b>VCCT 打平房貸所需配置比例</b>
+              <span class="pct" id="vcct-breakeven-pct"></span>
+              <span class="amt" id="vcct-breakeven-amt"></span>
+              <p class="note" id="vcct-breakeven-detail" style="text-align:left"></p>
+            </div>
+          </div>
+          <p class="note">VCCT 一般投資商品階梯手續費：1,000 萬以上（含）2%、500～1,000 萬（含 500 萬）3%、200～500 萬（含 200 萬）4%、200 萬以下 5%。打平所需配置金額已反推含手續費的總投入，扣完該級距手續費後剛好打平房貸月付。配息率非保證。</p>
         </section>
 
         <section class="card" id="fund-card">
@@ -1389,7 +1412,7 @@
               <td id="sum-div-rate">—</td>
             </tr>
             <tr>
-              <th>UOS 打平躉繳保費（含保費費用／實際投入淨額）</th>
+              <th>UOS 打平躉繳保費（扣 5% 手續費、10% 非配息標的／實際配息本金）</th>
               <td id="sum-be">—</td>
             </tr>
             <tr>
@@ -1467,7 +1490,7 @@
               <td id="sum-moat-total">—</td>
             </tr>
             <tr>
-              <th>剩餘投入 UOS 躉繳保費（扣費後實際投入）</th>
+              <th>剩餘投入 UOS 躉繳保費（扣 5% 手續費後淨投入）</th>
               <td id="sum-cash">—</td>
             </tr>
             <tr class="sum-extra-row">
@@ -1635,12 +1658,39 @@
     /* === 真鑫富 UOS（甲型）核心計算引擎（對齊 uos-alloc-calc） === */
     const COI_M=[2.7e-05, 1.6e-05, 1.4e-05, 1.2e-05, 1e-05, 1e-05, 9e-06, 9e-06, 1e-05, 1e-05, 1e-05, 1.1e-05, 1.3e-05, 1.5e-05, 1.9e-05, 2.5e-05, 2.8e-05, 3.2e-05, 3.4e-05, 3.6e-05, 3.6e-05, 3.7e-05, 3.8e-05, 3.9e-05, 3.9e-05, 4.1e-05, 4.2e-05, 4.3e-05, 4.5e-05, 4.7e-05, 5.5e-05, 5.8e-05, 6.2e-05, 6.7e-05, 7.3e-05, 8.1e-05, 8.9e-05, 9.7e-05, 0.000106, 0.000116, 0.000127, 0.000139, 0.000151, 0.000164, 0.000178, 0.000201, 0.000217, 0.000234, 0.000252, 0.000271, 0.000289, 0.00031, 0.000332, 0.000356, 0.000382, 0.000422, 0.000451, 0.000484, 0.000519, 0.000557, 0.000622, 0.000667, 0.000718, 0.000774, 0.000837, 0.000939, 0.001019, 0.001112, 0.001218, 0.001336, 0.001542, 0.001686, 0.001843, 0.002014, 0.002202, 0.00239, 0.002617, 0.002866, 0.003141, 0.00344, 0.003765, 0.004115, 0.004493, 0.004904, 0.005353, 0.005846, 0.00639, 0.006989, 0.007625, 0.008296, 0.009068, 0.00996, 0.010845, 0.01181, 0.012861, 0.014007, 0.015257, 0.016619, 0.018104, 0.019723, 0.021487, 0.023356, 0.025282, 0.027328, 0.029495, 0.03178, 0.035252, 0.039026, 0.042712, 0.046549, 0.083333];
 const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 6e-06, 6e-06, 6e-06, 6e-06, 7e-06, 8e-06, 1.1e-05, 1.2e-05, 1.3e-05, 1.4e-05, 1.5e-05, 1.5e-05, 1.6e-05, 1.6e-05, 1.7e-05, 1.7e-05, 2e-05, 2.1e-05, 2.2e-05, 2.3e-05, 2.4e-05, 2.6e-05, 2.8e-05, 3e-05, 3.2e-05, 3.4e-05, 3.7e-05, 4e-05, 4.3e-05, 4.6e-05, 5e-05, 5.5e-05, 5.9e-05, 6.4e-05, 6.9e-05, 7.4e-05, 8.5e-05, 9.1e-05, 9.8e-05, 0.000105, 0.000113, 0.000119, 0.000127, 0.000137, 0.000146, 0.000156, 0.00018, 0.000192, 0.000206, 0.000222, 0.000241, 0.000277, 0.0003, 0.000327, 0.000357, 0.000391, 0.000467, 0.000512, 0.000566, 0.000627, 0.000697, 0.00081, 0.0009, 0.001004, 0.001121, 0.001254, 0.001361, 0.001526, 0.001712, 0.001918, 0.002147, 0.002399, 0.002676, 0.002982, 0.003322, 0.003701, 0.004128, 0.004609, 0.005151, 0.00576, 0.00644, 0.007199, 0.008042, 0.008976, 0.010011, 0.011153, 0.012414, 0.013804, 0.015331, 0.017005, 0.018836, 0.020832, 0.022999, 0.025343, 0.027866, 0.030567, 0.033439, 0.037403, 0.041561, 0.046377, 0.051622, 0.083333];
+    /* UOS：法定保額倍數用的前收保費費用率（契約規定，依躉繳金額分級） */
     function uosFeeRate(premYuan) {
       if (!(premYuan > 0)) return 0.05;
       if (premYuan < 2000000) return 0.05;
       if (premYuan < 5000000) return 0.04;
       if (premYuan < 10000000) return 0.03;
       return 0.02;
+    }
+    /* UOS 配息本金：先扣 5% 手續費，再有 10% 配置於非配息標的 → 實際配息本金＝投入本金 × 0.95 × 0.9 ＝ × 0.855 */
+    const UOS_FEE = 0.05, UOS_DIV_SHARE = 0.9, UOS_DIV_FACTOR = 0.95 * 0.9;
+    /* VCCT（一般投資商品）階梯手續費：1,000 萬以上 2%、500～1,000 萬 3%、200～500 萬 4%、200 萬以下 5% */
+    function vcctFeeRate(amtYuan) {
+      if (amtYuan >= 10000000) return 0.02;
+      if (amtYuan >= 5000000) return 0.03;
+      if (amtYuan >= 2000000) return 0.04;
+      return 0.05;
+    }
+    function vcctBreakEven(payRound, divRatePct) {
+      if (!(payRound > 0) || !(divRatePct > 0)) return NaN;
+      var targetNet = (payRound * 12) / (divRatePct / 100);
+      var tiers = [
+        { lo: 0,        hi: 2000000,  rate: 0.05 },
+        { lo: 2000000,  hi: 5000000,  rate: 0.04 },
+        { lo: 5000000,  hi: 10000000, rate: 0.03 },
+        { lo: 10000000, hi: Infinity, rate: 0.02 }
+      ];
+      var best = Infinity;
+      for (var i = 0; i < tiers.length; i++) {
+        var t = tiers[i];
+        var cand = Math.max(t.lo, targetNet / (1 - t.rate));
+        if (cand < t.hi && cand < best) best = cand;
+      }
+      return best;
     }
     function uosFaceMulA(age, fr) {
       var minM;
@@ -1673,39 +1723,29 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       return Math.round(nar * arr[a]);
     }
     /* 反推最小 UOS 躉繳保費 P，使 P * (1 - uosFeeRate(P)) * divRate / 12 >= payRound；精確處理 200/500/1000 萬級距邊界 */
+    /* 反推最小 UOS 躉繳保費 P，使 P × 0.95 × 0.9 × divRate / 12 >= payRound */
     function uosBreakEvenPrem(payRound, divRatePct) {
       if (!(payRound > 0) || !(divRatePct > 0)) return NaN;
-      var targetNet = (payRound * 12) / (divRatePct / 100);
-      var tiers = [
-        { lo: 0,        hi: 2000000,  rate: 0.05 },
-        { lo: 2000000,  hi: 5000000,  rate: 0.04 },
-        { lo: 5000000,  hi: 10000000, rate: 0.03 },
-        { lo: 10000000, hi: Infinity, rate: 0.02 }
-      ];
-      var best = Infinity;
-      for (var i = 0; i < tiers.length; i++) {
-        var t = tiers[i];
-        var cand = Math.max(t.lo, targetNet / (1 - t.rate));
-        if (cand < t.hi && cand < best) best = cand;
-      }
-      return best;
+      var targetDivBase = (payRound * 12) / (divRatePct / 100);
+      return targetDivBase / UOS_DIV_FACTOR;
     }
     function uosCalc(premYuan, age, gender, divRatePct, customFaceYuan) {
       if (!(premYuan > 0) || !isFinite(premYuan)) {
-        return { prem: 0, fr: 0.05, fee: 0, net: 0, faceLo: 0, faceHi: 0, face: 0, monthDiv: 0, yearDiv: 0, coiMonth: 0 };
+        return { prem: 0, fr: 0.05, fee: 0, net: 0, divBase: 0, faceLo: 0, faceHi: 0, face: 0, monthDiv: 0, yearDiv: 0, coiMonth: 0 };
       }
-      var fr = uosFeeRate(premYuan);
+      var fr = UOS_FEE;
       var fee = Math.round(premYuan * fr);
       var net = premYuan - fee;
+      var divBase = premYuan * UOS_DIV_FACTOR;
       var rng = uosFaceRange(premYuan, age);
       var face = (customFaceYuan != null && isFinite(customFaceYuan) && customFaceYuan > 0) ? customFaceYuan : rng.lo;
       if (face < rng.lo) face = rng.lo;
       if (face > rng.hi) face = rng.hi;
-      var yearDiv = (divRatePct > 0) ? (net * (divRatePct / 100)) : 0;
+      var yearDiv = (divRatePct > 0) ? (divBase * (divRatePct / 100)) : 0;
       var monthDiv = yearDiv / 12;
       var coiMonth = uosCoiMonth(face, net, age, gender);
       return {
-        prem: premYuan, fr: fr, fee: fee, net: net,
+        prem: premYuan, fr: fr, fee: fee, net: net, divBase: divBase,
         faceLo: rng.lo, faceHi: rng.hi, face: face,
         monthDiv: monthDiv, yearDiv: yearDiv, coiMonth: coiMonth
       };
@@ -2094,11 +2134,11 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
         if (ratio > 1) {
           insufficient = true;
           leftoverWan = 0;
-          setText("sum-be", "全數配置也無法打平／約需 " + fmtPct(ratio * 100) + "（UOS 躉繳約 " + fmtWan(needYuan / 10000) + "，費用 " + Math.round(u1.fr * 100) + "%）");
+          setText("sum-be", "全數配置也無法打平／約需 " + fmtPct(ratio * 100) + "（UOS 躉繳約 " + fmtWan(needYuan / 10000) + "）");
           setText("sum-flex", "約 0.0 萬");
         } else {
           leftoverWan = (loanWan * 10000 - needYuan) / 10000;
-          setText("sum-be", fmtWan(needYuan / 10000) + "（" + fmtPct(ratio * 100) + "；費用 " + Math.round(u1.fr * 100) + "%＝" + fmt(u1.fee) + "，實際投入 " + fmtWan(u1.net / 10000) + "）");
+          setText("sum-be", fmtWan(needYuan / 10000) + "（" + fmtPct(ratio * 100) + "；扣 5% 手續費 " + fmt(u1.fee) + "，淨投入 " + fmtWan(u1.net / 10000) + "，實際配息本金 85.5%＝" + fmtWan(u1.divBase / 10000) + "）");
           setText("sum-flex", fmtWan(leftoverWan));
         }
       } else {
@@ -2220,7 +2260,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
     function phoneReducePct(pay, loanWan, divRatePct, insufficient) {
       const payYuan = Math.round(pay);
       if (!(payYuan > 0)) return 0;
-      const netAll = loanWan * 10000 * (1 - uosFeeRate(loanWan * 10000));
+      const netAll = loanWan * 10000 * UOS_DIV_FACTOR;
       const cover = insufficient ? (netAll * (divRatePct / 100) / 12) : payYuan;
       return Math.max(0, cover / payYuan * 100);
     }
@@ -2359,11 +2399,11 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       if (!isFinite(payRaw)) return null;
       const pay = Math.round(payRaw);
       const needYuan = uosBreakEvenPrem(pay, divRatePct);
-      const needNetYuan = needYuan * (1 - uosFeeRate(needYuan));
+      const needNetYuan = needYuan * UOS_DIV_FACTOR;
       const insufficient = needYuan > loanYuan + 1e-9;
       const leftoverWan = insufficient ? 0 : (loanYuan - needYuan) / 10000;
       const moatYuan = Math.max(0, leftoverWan * 10000);
-      const moatNetYuan = moatYuan * (1 - uosFeeRate(moatYuan));
+      const moatNetYuan = moatYuan * UOS_DIV_FACTOR;
 
       const newRateRaw = annualPct + bump;
       const newRatePct = newRateRaw < 0 ? 0 : newRateRaw;
@@ -2486,8 +2526,8 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       sec("客戶反對問題話術");
       cli("這樣有什麼風險嗎？");
       biz(ratioOff
-        ? "有，任何投資都有風險，我不會跟你說沒有。主要是三個：房貸利率會變、UOS 配息不保證且帳戶價值會隨淨值與匯率波動，另外甲型保險成本也會依年齡與淨危險保額逐年變動。但你看這個架構，我們不是把" + loan + "全部拿去追高報酬。只拿" + need + "配置真鑫富 UOS 甲型，扣完保費費用後的實際投入配息剛好打平每月 " + payS + "的房貸，另外" + left + "留著當安全護城河。這次不配置保額。所以就算市場不好，房貸還是有錢繳。我們是先把最壞的情況想好，才開始做規劃。"
-        : "有，任何投資都有風險，我不會跟你說沒有。主要是三個：房貸利率會變、UOS 配息不保證且帳戶價值會隨淨值與匯率波動，另外甲型保險成本也會依年齡與淨危險保額逐年變動。但你看這個架構，我們不是把" + loan + "全部拿去追高報酬。只拿" + need + "配置真鑫富 UOS 甲型，扣完保費費用後的實際投入配息剛好打平每月 " + payS + "的房貸，另外" + left + "留著當安全護城河，還有 FPE 壽險先把家庭責任顧好。所以就算市場不好，房貸還是有錢繳，家人也有保障。我們是先把最壞的情況想好，才開始做規劃。");
+        ? "有，任何投資都有風險，我不會跟你說沒有。主要是三個：房貸利率會變、UOS 配息不保證且帳戶價值會隨淨值與匯率波動，另外甲型保險成本也會依年齡與淨危險保額逐年變動。但你看這個架構，我們不是把" + loan + "全部拿去追高報酬。只拿" + need + "配置真鑫富 UOS 甲型，扣 5% 手續費、且 10% 配置非配息標的後，實際配息本金 85.5% 的配息剛好打平每月 " + payS + "的房貸，另外" + left + "留著當安全護城河。這次不配置保額。所以就算市場不好，房貸還是有錢繳。我們是先把最壞的情況想好，才開始做規劃。"
+        : "有，任何投資都有風險，我不會跟你說沒有。主要是三個：房貸利率會變、UOS 配息不保證且帳戶價值會隨淨值與匯率波動，另外甲型保險成本也會依年齡與淨危險保額逐年變動。但你看這個架構，我們不是把" + loan + "全部拿去追高報酬。只拿" + need + "配置真鑫富 UOS 甲型，扣 5% 手續費、且 10% 配置非配息標的後，實際配息本金 85.5% 的配息剛好打平每月 " + payS + "的房貸，另外" + left + "留著當安全護城河，還有 FPE 壽險先把家庭責任顧好。所以就算市場不好，房貸還是有錢繳，家人也有保障。我們是先把最壞的情況想好，才開始做規劃。");
 
       cli("利息不會波動嗎？");
       if (st.rateExtra > 0) {
@@ -2614,8 +2654,8 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       if (uosFaceHintEl) {
         uosFaceHintEl.textContent = "法定參考範圍 " + fmtWanBare(u1LoWan) + "～" + fmtWanBare(u1HiWan) + "（" + age + " 歲甲型 " + (u1Rng.minM).toFixed(2).replace(/\.?0+$/, "") + "～" + (u1Rng.maxM).toFixed(2).replace(/\.?0+$/, "") + " 倍）";
       }
-      setText("uos-be-fee", Math.round(u1.fr * 100) + "%（" + fmt(u1.fee) + "）");
-      setText("uos-be-net", fmtWanBare(u1NetWan) + "（" + fmt(u1.net) + "）");
+      setText("uos-be-fee", "5%（" + fmt(u1.fee) + "）");
+      setText("uos-be-net", fmtWanBare(u1NetWan) + "／" + fmtWanBare(u1.divBase / 10000) + "（" + fmt(u1.divBase) + "）");
       setText("uos-be-face", fmtWanBare(u1FaceWan) + "（" + fmtWanBare(u1LoWan) + "～" + fmtWanBare(u1HiWan) + "）");
       setText("uos-be-coi", "約 " + fmt(u1.coiMonth) + "／月（帳戶扣）");
       setText("sum-uos-face", fmtWanBare(u1FaceWan) + "（法定 " + fmtWanBare(u1LoWan) + "～" + fmtWanBare(u1HiWan) + "）／第 1 年月均 COI 約 " + fmt(u1.coiMonth) + "（從帳戶價值扣除，免管理費）");
@@ -2728,7 +2768,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       }
       setText("sum-cash",
         cashWan > 0
-          ? (fmtWan(cashWan) + "（UOS 費用 " + Math.round(u2.fr * 100) + "%＝" + fmt(u2.fee) + "，實際投入 " + fmtWanBare(u2NetWan) + "；法定最低保額 " + fmtWanBare(u2FaceWan) + "，第 1 年月均 COI 約 " + fmt(u2.coiMonth) + "）")
+          ? (fmtWan(cashWan) + "（扣 5% 手續費 " + fmt(u2.fee) + "，淨投入 " + fmtWanBare(u2NetWan) + "，實際配息本金 85.5%＝" + fmtWanBare(u2.divBase / 10000) + "；法定最低保額 " + fmtWanBare(u2FaceWan) + "，第 1 年月均 COI 約 " + fmt(u2.coiMonth) + "）")
           : "約 0.0 萬"
       );
       setText("sum-extra", "每月約 " + fmt(netPocketMonth) + "／每年約 " + fmt(netPocketYear) + (u1PaySurplus > 0 ? ("（含打平結餘 " + fmt(u1PaySurplus) + "＋剩餘 UOS " + fmt(cashMonthYuan) + "）") : ""));
@@ -2737,7 +2777,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       setText("pil-pay-val", insufficient ? "需調整配息率" : ("UOS 躉繳 " + fmtWanBare(needWan)));
       setText("pil-pay-sub", insufficient
         ? ("目前配息率 " + fmtRatePct(divRatePct) + " 全數投入仍不足以打平月付 " + fmt(payRound))
-        : ("扣 " + Math.round(u1.fr * 100) + "% 費用後淨額 " + fmtWanBare(u1NetWan) + "，月配 " + fmt(u1MonthDiv) + " 覆蓋月付 " + fmt(payRound))
+        : ("扣 5% 手續費、10% 配置非配息標的後，實際配息本金 85.5%＝" + fmtWanBare(u1.divBase / 10000) + "，月配 " + fmt(u1MonthDiv) + " 覆蓋月付 " + fmt(payRound))
       );
       const pilMoatCard = document.getElementById("pil-moat-card");
       if (pilMoatCard) {
@@ -2773,7 +2813,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       if (hint) {
         let hintText;
         if (ratioOff) {
-          hintText = "不另配置壽險保額（UOS 甲型自帶基本保額 " + fmtWanBare(u1FaceWan) + "）／剩餘投入 UOS " + fmtWan(cashWan) + "（實際投入 " + fmtWanBare(u2NetWan) + "）／每月淨剩餘零用金約 " + fmt(netPocketMonth);
+          hintText = "不另配置壽險保額（UOS 甲型自帶基本保額 " + fmtWanBare(u1FaceWan) + "）／剩餘投入 UOS " + fmtWan(cashWan) + "（扣 5% 手續費後淨投入 " + fmtWanBare(u2NetWan) + "）／每月淨剩餘零用金約 " + fmt(netPocketMonth);
         } else {
           hintText = "壽險投入 " + fmtWanBare(protectWan) + "（目標保障 " + targetLabel + " ÷ " + (ageInRange ? fmtMult(mult) : "—") + " 倍）＋ UOS 保額 " + fmtWanBare(u1FaceWan) + "＝總護城河 " + fmtWanBare(totalMoatCoverWan) + "／剩餘投入 UOS " + fmtWan(cashWan) + "／每月淨剩餘零用金約 " + fmt(netPocketMonth);
           if (ageInRange && fpeCapped) hintText += "；可靈活資金不足，已全數投入";
@@ -2831,9 +2871,9 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       }
       biz("12 個月大概多少？");
       cli(yearS + "，" + yearWan + "。");
-      biz("原本沒有房貸，現在我們改用「真鑫富 UOS 甲型」來幫我們付這筆房貸，不用自己掏錢。以年化配息率 " + divS + " 試算，含前收保費費用 " + u1FeePctS + "（免每月管理費），大約要躉繳多少？");
+      biz("原本沒有房貸，現在我們改用「真鑫富 UOS 甲型」來幫我們付這筆房貸，不用自己掏錢。以年化配息率 " + divS + " 試算，扣 5% 手續費，且其中 10% 配置非配息標的，實際配息本金是 85.5%（免每月管理費），大約要躉繳多少？");
       cli(need + "。");
-      biz("對！躉繳" + need + "，扣掉 " + u1FeePctS + " 保費費用後，實際投入淨額" + u1NetS + "，每月直接匯入配息約 " + fmt(u1MonthDiv) + "，剛好把 " + payS + " 的房貸付掉！而且這張 UOS 甲型本身就自帶 " + u1FaceS + " 的基本保額（第 1 年月均保險成本約 " + u1CoiS + "，從帳戶價值扣除）。那用了" + need + "之後，是不是還有剩？");
+      biz("對！躉繳" + need + "，扣掉 5% 手續費後淨投入 " + u1NetS + "，其中 10% 配置非配息標的，實際配息本金為 85.5%、約 " + fmtWanBare(u1.divBase / 10000) + "，每月直接匯入配息約 " + fmt(u1MonthDiv) + "，剛好把 " + payS + " 的房貸付掉！而且這張 UOS 甲型本身就自帶 " + u1FaceS + " 的基本保額（第 1 年月均保險成本約 " + u1CoiS + "，從帳戶價值扣除）。那用了" + need + "之後，是不是還有剩？");
       cli(left + "。");
 
       if (insufficient) {
@@ -2849,7 +2889,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
           biz("依照 " + age + " 歲的年紀不在 FPE 兩年期投保年齡 0–78 歲，目前先以 UOS 甲型基本保額 " + u1FaceS + " 作為保障，" + left + "保留作為可靈活運用資金。");
         }
         cli("大概 " + fmtWanBare(cashWan) + "。");
-        biz(cash + "再配置真鑫富 UOS 甲型（扣 " + Math.round(u2.fr * 100) + "% 保費費用後實際投入" + cashNetS + "），配息率一樣算 " + cashRateS + "，加上房貸打平結餘，每個月淨剩餘零用金大約 " + cashMonth + "、一年大約 " + cashYear + "！");
+        biz(cash + "再配置真鑫富 UOS 甲型（扣 5% 手續費後淨投入" + cashNetS + "，實際配息本金 85.5% 約 " + fmtWanBare(u2.divBase / 10000) + "），配息率一樣算 " + cashRateS + "，加上房貸打平結餘，每個月淨剩餘零用金大約 " + cashMonth + "、一年大約 " + cashYear + "！");
 
         sec("三大效益總結與成交問句");
         biz("如果這間房子都不動，生活不會變好也不會變難。但透過 UOS 房產活化，第一，房貸免自繳，靠 UOS 躉繳" + need + "的配息付掉月付；第二，房貸護城河總保障來到 " + totalMoatS + "（壽險＋UOS 合併" + (moatCoveredFull ? "，已全額覆蓋房貸" : "") + "）；第三，每月多出約 " + cashMonth + "、一年約 " + cashYear + " 的淨剩餘零用金。");
@@ -2876,17 +2916,17 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
         stress: stress, fx: FPE_FX, dti: dtiNow,
         /* UOS 專屬模型欄位 */
         uos1PremWan: needWan, uos1FeeRate: u1.fr, uos1FeeYuan: u1.fee,
-        uos1NetYuan: u1.net, uos1NetWan: u1NetWan,
+        uos1NetYuan: u1.net, uos1NetWan: u1NetWan, uos1DivBaseYuan: u1.divBase, uos1DivBaseWan: u1.divBase / 10000,
         uos1FaceYuan: u1.face, uos1FaceWan: u1FaceWan,
         uos1FaceLoWan: u1LoWan, uos1FaceHiWan: u1HiWan,
         uos1MonthDiv: u1MonthDiv, uos1PaySurplus: u1PaySurplus, uos1CoiMonth: u1.coiMonth,
         uosDivPrinFeeRate: uSelM ? uSelM.fr : u1.fr,
-        uosDivPrinNetYuan: uSelM ? uSelM.net : 0,
+        uosDivPrinNetYuan: uSelM ? uSelM.net : 0, uosDivPrinDivBaseYuan: uSelM ? uSelM.divBase : 0,
         uosDivPrinMonthDiv: uSelM ? uSelM.monthDiv : 0,
         insProduct: insProduct, insCoverWan: insCoverWan,
         totalMoatCoverWan: totalMoatCoverWan, moatCoveragePct: moatCoveragePct, moatCoveredFull: moatCoveredFull,
         uos2PremWan: cashWan, uos2FeeRate: u2.fr, uos2FeeYuan: u2.fee,
-        uos2NetYuan: u2.net, uos2FaceWan: u2FaceWan, uos2CoiMonth: u2.coiMonth,
+        uos2NetYuan: u2.net, uos2DivBaseYuan: u2.divBase, uos2FaceWan: u2FaceWan, uos2CoiMonth: u2.coiMonth,
         netPocketMonth: netPocketMonth, netPocketYear: netPocketYear
       };
       appendObjectionScript(parts, stress, loan, need, left, payS, ratioOff);
@@ -2904,7 +2944,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
         { label: "房貸金額", value: loan },
         { label: "每月還款", value: payS },
       ].concat(dtiNow && dtiNow.ok ? [{ label: "負債比", value: dtiNow.pctS + "（" + dtiNow.light + "）", tone: dtiNow.level === "g" ? "ok" : "warn" }] : []).concat([
-        { label: "UOS 打平躉繳", value: need + "（費" + u1FeePctS + "）" },
+        { label: "UOS 打平躉繳", value: need + "（配息本金 85.5%）" },
         { label: "UOS 基本保額", value: u1FaceS + "（COI " + u1CoiS + "/月）" },
         { label: "可靈活運用資金", value: left },
         { label: "合併護城河總保障", value: totalMoatS + "（" + fmtPct(moatCoveragePct) + "）", tone: moatCoveredFull ? "ok" : "warn" },
@@ -2999,6 +3039,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
     }
 
     function recalcDividend(monthlyMortgage, mortgagePrincipal) {
+      renderVcct(monthlyMortgage, mortgagePrincipal);
       const divPrincipal = parseFloat(document.getElementById("div-principal").value) * 10000;
       const divRatePct = parseFloat(document.getElementById("div-rate").value);
       const ageEl = document.getElementById("client-age");
@@ -3030,6 +3071,7 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
       if (divValid) {
         const uSel = uosCalc(divPrincipal, age, gender, divRatePct, null);
         document.getElementById("div-monthly").textContent = fmt(uSel.monthDiv);
+        setText("uos-sel-detail", "躉繳 " + fmtWanBare(divPrincipal / 10000) + "：已扣 5% 手續費（" + fmt(uSel.fee) + "），淨投入 " + fmtWanBare(uSel.net / 10000) + "；其中 10%（" + fmtWanBare((uSel.net - uSel.divBase) / 10000) + "）配置非配息標的 → 實際配息本金為 85.5%（" + fmt(uSel.divBase) + "）");
         document.getElementById("div-yearly").textContent = fmt(uSel.yearDiv);
         if (mortgageValid) {
           document.getElementById("div-vs-pay").textContent = fmt(monthlyMortgage);
@@ -3037,13 +3079,13 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
           gapEl.classList.remove("hidden", "plus", "minus", "even");
           if (gap > 0) {
             gapEl.classList.add("plus");
-            gapEl.textContent = "每月可多出 " + gap.toLocaleString("zh-TW") + " 元（已扣 " + Math.round(uSel.fr * 100) + "% 保費費用）";
+            gapEl.textContent = "每月可多出 " + gap.toLocaleString("zh-TW") + " 元（實際配息本金 85.5%）";
           } else if (gap < 0) {
             gapEl.classList.add("minus");
-            gapEl.textContent = "每月還需自付 " + Math.abs(gap).toLocaleString("zh-TW") + " 元（已扣 " + Math.round(uSel.fr * 100) + "% 保費費用）";
+            gapEl.textContent = "每月還需自付 " + Math.abs(gap).toLocaleString("zh-TW") + " 元（實際配息本金 85.5%）";
           } else {
             gapEl.classList.add("even");
-            gapEl.textContent = "每月剛好打平（已扣 " + Math.round(uSel.fr * 100) + "% 保費費用）";
+            gapEl.textContent = "每月剛好打平（實際配息本金 85.5%）";
           }
         } else {
           document.getElementById("div-vs-pay").textContent = "—";
@@ -3085,6 +3127,55 @@ const COI_F=[2.1e-05, 1.2e-05, 1e-05, 9e-06, 8e-06, 7e-06, 7e-06, 7e-06, 6e-06, 
         beEl.classList.add("hidden");
         bePct.textContent = "";
         beAmt.textContent = "";
+      }
+    }
+
+    function renderVcct(monthlyMortgage, mortgagePrincipal) {
+      const amt = parseFloat(document.getElementById("div-principal").value) * 10000;
+      const rate = parseFloat(document.getElementById("div-rate").value);
+      const gapEl = document.getElementById("vcct-gap");
+      const beEl = document.getElementById("vcct-breakeven");
+      if (!gapEl) return;
+      const amtOk = amt > 0 && isFinite(amt);
+      const rateOk = isFinite(rate) && rate > 0;
+      const mortOk = isFinite(monthlyMortgage) && monthlyMortgage >= 0 && isFinite(mortgagePrincipal) && mortgagePrincipal > 0;
+      if (amtOk && isFinite(rate) && rate >= 0) {
+        const fr = vcctFeeRate(amt);
+        const fee = Math.round(amt * fr);
+        const net = amt * (1 - fr);
+        const y = net * rate / 100, mth = y / 12;
+        setText("vcct-monthly", fmt(mth));
+        setText("vcct-yearly", fmt(y));
+        setText("vcct-detail", "配置 " + fmtWanBare(amt / 10000) + "：已扣手續費 " + Math.round(fr * 100) + "%（" + fmt(fee) + "），實際淨投入 " + fmtWanBare(net / 10000) + "（" + fmt(net) + "）");
+        if (mortOk) {
+          setText("vcct-vs-pay", fmt(monthlyMortgage));
+          const gap = Math.round(mth) - Math.round(monthlyMortgage);
+          gapEl.classList.remove("hidden", "plus", "minus", "even");
+          gapEl.classList.add(gap > 0 ? "plus" : gap < 0 ? "minus" : "even");
+          gapEl.textContent = gap > 0 ? ("每月可多出 " + gap.toLocaleString("zh-TW") + " 元") : gap < 0 ? ("每月還需自付 " + (-gap).toLocaleString("zh-TW") + " 元") : "每月剛好打平";
+        } else { setText("vcct-vs-pay", "—"); gapEl.classList.add("hidden"); }
+      } else {
+        ["vcct-monthly", "vcct-yearly", "vcct-vs-pay"].forEach(function (k) { setText(k, "—"); });
+        setText("vcct-detail", "—");
+        gapEl.classList.add("hidden");
+      }
+      if (mortOk && rateOk) {
+        const pay = Math.round(monthlyMortgage);
+        const need = vcctBreakEven(pay, rate);
+        const fr = vcctFeeRate(need);
+        const ratio = need / mortgagePrincipal;
+        beEl.classList.remove("hidden", "warn");
+        if (ratio > 1) {
+          beEl.classList.add("warn");
+          setText("vcct-breakeven-pct", "全數配置也無法打平");
+          document.getElementById("vcct-breakeven-amt").innerHTML = "以目前配息率計約需 <span class=\"amt-val\">" + fmtPct(ratio * 100) + "</span>（" + fmtWan(need / 10000) + "）";
+        } else {
+          setText("vcct-breakeven-pct", fmtPct(ratio * 100));
+          document.getElementById("vcct-breakeven-amt").innerHTML = "所需配置金額 <span class=\"amt-val\">" + fmtWan(need / 10000) + "</span>";
+        }
+        setText("vcct-breakeven-detail", "含手續費 " + Math.round(fr * 100) + "%（" + fmt(need * fr) + "），扣完後淨投入 " + fmtWanBare(need * (1 - fr) / 10000) + "，剛好產生每月 " + fmt(pay) + " 的配息。");
+      } else {
+        beEl.classList.add("hidden");
       }
     }
 
