@@ -975,7 +975,7 @@
 </head>
 <body>
   <!-- 版本號（像旅平險網站那樣的小徽章）。改版時執行 python3 bump_version.py 同步更新兩頁，見 README.md -->
-  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/21 10:49">版本 115/12/21 10:49</span>
+  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/21 15:10">版本 115/12/21 15:10</span>
   <style>
     /* 版本徽章：放在最上方「登入者／登出」列的左側；沒有那一列時放在標題上方。不在互動版 #pv 內，所以不會進 PDF */
     .build-ver-top{display:inline-block;padding:2px 8px;border-radius:10px;background:rgba(26,115,176,.10);border:1px solid rgba(26,115,176,.22);
@@ -1138,7 +1138,7 @@
           <div class="field">
             <label for="div-principal" class="label-row">配置配息本金（萬元） <button type="button" class="sync-link" id="sync-principal">同房貸金額</button></label>
             <input id="div-principal" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 1000" value="1000">
-            <p class="sync-hint" id="sync-hint">隨房貸金額同步</p>
+            <p class="sync-hint" id="sync-hint">隨房貸金額同步（配息以扣階梯手續費後的淨投入計算）</p>
           </div>
           <div class="field">
             <label for="div-rate">配息年化報酬率（%）</label>
@@ -1146,7 +1146,7 @@
           </div>
           <div id="div-results">
             <div class="result-card">
-              <p class="result-label">每月配息</p>
+              <p class="result-label">每月配息（扣階梯手續費後）</p>
               <p class="result-amount" id="div-monthly">—</p>
               <div class="metrics">
                 <div class="metric">
@@ -1170,7 +1170,9 @@
                 </p>
               </div>
             </div>
-            <p class="note">配息率非保證，實際以商品公告為準。</p>
+            <p class="note" id="div-fee-detail" style="font-weight:600;color:#0E4E7A;text-align:left">—</p>
+            <p class="note" id="div-be-detail" style="text-align:left"></p>
+            <p class="note">階梯手續費：1,000 萬以上（含）2%、500～1,000 萬（含 500 萬）3%、200～500 萬（含 200 萬）4%、200 萬以下 5%。打平所需配置金額已反推含手續費的總投入，扣完該級距手續費後剛好打平房貸月付。配息率非保證，實際以商品公告為準。</p>
           </div>
           <p id="div-empty" class="placeholder hidden">請輸入大於 0 的配置配息本金與年化報酬率。</p>
         </section>
@@ -1815,16 +1817,17 @@
       let leftoverWan = NaN;
       let insufficient = false;
       if (mortOk && isFinite(divRatePct) && divRatePct > 0) {
-        const needYuan = (Math.round(pay) * 12) / (divRatePct / 100);
+        const needYuan = tierBreakEven(Math.round(pay), divRatePct);
+        const needFeeS = "已扣 " + tierFeePctS(needYuan) + " 手續費 " + fmt(needYuan * tierFeeRate(needYuan)) + "，實際淨投入 " + fmtWanBare(tierNet(needYuan) / 10000);
         const ratio = needYuan / (loanWan * 10000);
         if (ratio > 1) {
           insufficient = true;
           leftoverWan = 0;
-          setText("sum-be", "全數配置也無法打平／約需 " + fmtPct(ratio * 100));
+          setText("sum-be", "全數配置也無法打平／約需 " + fmtPct(ratio * 100) + "（" + needFeeS + "）");
           setText("sum-flex", "約 0.0 萬");
         } else {
           leftoverWan = (loanWan * 10000 - needYuan) / 10000;
-          setText("sum-be", fmtPct(ratio * 100) + "／" + fmtWan(needYuan / 10000));
+          setText("sum-be", fmtPct(ratio * 100) + "／" + fmtWan(needYuan / 10000) + "（" + needFeeS + "）");
           setText("sum-flex", fmtWan(leftoverWan));
         }
       } else {
@@ -1835,7 +1838,7 @@
       setText("sum-prin", isFinite(divPrinWan) && divPrinWan >= 0 ? fmtWanPlain(divPrinWan) : "—");
 
       if (divPrinOk && divRateOk) {
-        const monthlyDiv = divPrinWan * 10000 * (divRatePct / 100) / 12;
+        const monthlyDiv = tierNet(divPrinWan * 10000) * (divRatePct / 100) / 12;
         setText("sum-div", fmt(monthlyDiv));
         if (mortOk) {
           const gap = Math.round(monthlyDiv) - Math.round(pay);
@@ -1875,6 +1878,33 @@
     var lastScriptCards = [];
     var lastScriptMeta = {};
 
+    /* 階梯手續費（一般投資商品標準）：1,000 萬以上 2%、500～1,000 萬 3%、200～500 萬 4%、200 萬以下 5% */
+    function tierFeeRate(amtYuan) {
+      if (amtYuan >= 10000000) return 0.02;
+      if (amtYuan >= 5000000) return 0.03;
+      if (amtYuan >= 2000000) return 0.04;
+      return 0.05;
+    }
+    function tierNet(amtYuan) { return amtYuan > 0 ? amtYuan * (1 - tierFeeRate(amtYuan)) : 0; }
+    function tierFeePctS(amtYuan) { return Math.round(tierFeeRate(amtYuan) * 100) + "%"; }
+    /* 打平所需配置金額：反推含手續費的總投入，扣完所落級距手續費後剛好打平房貸月付 */
+    function tierBreakEven(payRound, divRatePct) {
+      if (!(payRound > 0) || !(divRatePct > 0)) return NaN;
+      var targetNet = (payRound * 12) / (divRatePct / 100);
+      var tiers = [
+        { lo: 0,        hi: 2000000,  rate: 0.05 },
+        { lo: 2000000,  hi: 5000000,  rate: 0.04 },
+        { lo: 5000000,  hi: 10000000, rate: 0.03 },
+        { lo: 10000000, hi: Infinity, rate: 0.02 }
+      ];
+      var best = Infinity;
+      for (var i = 0; i < tiers.length; i++) {
+        var t = tiers[i];
+        var cand = Math.max(t.lo, targetNet / (1 - t.rate));
+        if (cand < t.hi && cand < best) best = cand;
+      }
+      return best;
+    }
     function fmtWanBare(v) {
       const r = Math.round(v * 10) / 10;
       const opts = Number.isInteger(r)
@@ -1946,7 +1976,7 @@
     function phoneReducePct(pay, loanWan, divRatePct, insufficient) {
       const payYuan = Math.round(pay);
       if (!(payYuan > 0)) return 0;
-      const cover = insufficient ? (loanWan * 10000 * (divRatePct / 100) / 12) : payYuan;
+      const cover = insufficient ? (tierNet(loanWan * 10000) * (divRatePct / 100) / 12) : payYuan;
       return Math.max(0, cover / payYuan * 100);
     }
 
@@ -2083,7 +2113,7 @@
       const payRaw = monthlyPayment(loanYuan, annualPct, years);
       if (!isFinite(payRaw)) return null;
       const pay = Math.round(payRaw);
-      const needYuan = (pay * 12) / (divRatePct / 100);
+      const needYuan = tierBreakEven(pay, divRatePct);
       const insufficient = needYuan > loanYuan + 1e-9;
       const leftoverWan = insufficient ? 0 : (loanYuan - needYuan) / 10000;
       const moatYuan = Math.max(0, leftoverWan * 10000);
@@ -2092,10 +2122,10 @@
       const newRatePct = newRateRaw < 0 ? 0 : newRateRaw;
       const newPay = Math.round(monthlyPayment(loanYuan, newRatePct, years));
       const rateExtra = newPay - pay;
-      const stressDiv = Math.round(needYuan * (stressDivPct / 100) / 12);
+      const stressDiv = Math.round(tierNet(needYuan) * (stressDivPct / 100) / 12);
       const divGap = pay - stressDiv;
       const worstGap = newPay - stressDiv;
-      const moatDiv = Math.round(moatYuan * (stressDivPct / 100) / 12);
+      const moatDiv = Math.round(tierNet(moatYuan) * (stressDivPct / 100) / 12);
 
       function absorbed(gap) { return gap <= 0 || moatDiv >= gap; }
       const rateAbs = absorbed(rateExtra);
@@ -2302,8 +2332,11 @@
 
       const pay = monthlyPayment(loanWan * 10000, annualPct, years);
       const yearYuan = Math.round(pay) * 12;
-      const needYuan = yearYuan / (divRatePct / 100);
+      const needYuan = tierBreakEven(Math.round(pay), divRatePct);
       const needWan = needYuan / 10000;
+      const needFeeRate = tierFeeRate(needYuan), needNetWan = tierNet(needYuan) / 10000;
+      const needFeePctS = Math.round(needFeeRate * 100) + "%";
+      const needFeeS = fmt(needYuan * needFeeRate);
       const insufficient = needYuan > loanWan * 10000 + 1e-9;
       const leftoverWan = insufficient ? 0 : (loanWan * 10000 - needYuan) / 10000;
       const propWan = loanWan / 0.8;
@@ -2362,7 +2395,9 @@
       const cashWan = Math.max(0, Math.round((leftoverWan - protectWan) * 10) / 10);
       const actualCoverWan = ratioOff ? 0 : protectWan * mult;
       const showCoverWan = ratioOff ? 0 : ((fpeCapped || fpeAtMax) ? actualCoverWan : targetWan);
-      const cashYearYuan = Math.round(cashWan * 10000 * (cashRatePct / 100));
+      const cashYearYuan = Math.round(tierNet(cashWan * 10000) * (cashRatePct / 100));
+      const cashFeePctS = Math.round(tierFeeRate(cashWan * 10000) * 100) + "%";
+      const cashNetWan = tierNet(cashWan * 10000) / 10000;
       const cashMonthYuan = Math.round(cashYearYuan / 12);
       if (ratioOff) {
         setText("sum-fpe", "不配置保額");
@@ -2389,7 +2424,7 @@
           sumFpeEl.appendChild(w); sumFpeEl.appendChild(ws);
         }
       }
-      setText("sum-cash", fmtWan(cashWan));
+      setText("sum-cash", fmtWan(cashWan) + (cashWan > 0 ? "（扣 " + cashFeePctS + " 手續費，實際淨投入 " + fmtWanBare(cashNetWan) + "）" : ""));
       setText("sum-extra", "每年約 " + fmt(cashYearYuan) + "／每月約 " + fmt(cashMonthYuan));
 
       let monthAt65Yuan = NaN;
@@ -2410,10 +2445,10 @@
       if (hint) {
         let hintText;
         if (ratioOff) {
-          hintText = "不配置保額（壽險倍數 " + (ageInRange ? fmtMult(mult) : "—") + " 倍僅供參考，未規劃保單）／剩餘投入配息 " + fmtWan(cashWan) + "／多出的配息金流每年約 " + fmt(cashYearYuan) + "、每月約 " + fmt(cashMonthYuan);
+          hintText = "不配置保額（壽險倍數 " + (ageInRange ? fmtMult(mult) : "—") + " 倍僅供參考，未規劃保單）／剩餘投入配息 " + fmtWan(cashWan) + "（扣 " + cashFeePctS + " 手續費，淨投入 " + fmtWanBare(cashNetWan) + "）／多出的配息金流每年約 " + fmt(cashYearYuan) + "、每月約 " + fmt(cashMonthYuan);
           if (!ageInRange) hintText += "／此年紀不在 FPE 兩年期投保年齡 0–78 歲，壽險倍數無法自動帶入";
         } else {
-          hintText = "FPE 兩年總繳 " + fmtWanBare(protectWan) + "＝目標保障 " + targetLabel + " ÷ " + (ageInRange ? fmtMult(mult) : "—") + " 倍（每年約 " + fmtWanFlexible(protectWan / 2) + "）／剩餘投入配息 " + fmtWan(cashWan) + "／多出的配息金流每年約 " + fmt(cashYearYuan) + "、每月約 " + fmt(cashMonthYuan);
+          hintText = "FPE 兩年總繳 " + fmtWanBare(protectWan) + "＝目標保障 " + targetLabel + " ÷ " + (ageInRange ? fmtMult(mult) : "—") + " 倍（每年約 " + fmtWanFlexible(protectWan / 2) + "）／剩餘投入配息 " + fmtWan(cashWan) + "（扣 " + cashFeePctS + " 手續費，淨投入 " + fmtWanBare(cashNetWan) + "）／多出的配息金流每年約 " + fmt(cashYearYuan) + "、每月約 " + fmt(cashMonthYuan);
           if (ageInRange) {
             hintText += "（FPE 兩年期、中分紅、第 6 年）";
             if (fpeAtMax) hintText += "；已達此年齡 FPE 最高保額 " + fmtWanUsd(fpeSmax(age)) + "，以最高保額計算";
@@ -2472,9 +2507,9 @@
       }
       biz("好，12 個月大概多少？");
       cli(yearS + "，" + yearWan + "。");
-      biz("好。原本我們沒有任何房貸，現在有房貸，我們一定要透過理財配置幫我們去付這筆錢，不要出到自己的錢。如果我去找一個 " + divS + " 投資報酬率的東西來幫我付，" + yearWan + "除以 " + divS + "，本金大概要多少？");
+      biz("好。原本我們沒有任何房貸，現在有房貸，我們一定要透過理財配置幫我們去付這筆錢，不要出到自己的錢。如果我去找一個 " + divS + " 投資報酬率的東西來幫我付，扣掉手續費（依金額 2%～5%）後，本金大概要多少？");
       cli(need + "。");
-      biz(need + "乘以 " + divS + " 大概是 " + needYield + "，是不是房貸都可以付掉？那我用了" + need + "，是不是還有剩？");
+      biz(need + "扣掉 " + needFeePctS + " 手續費（" + needFeeS + "），實際淨投入約 " + fmtWanBare(needNetWan) + "，乘以 " + divS + " 一年大概是 " + needYield + "，是不是房貸都可以付掉？那我用了" + need + "，是不是還有剩？");
       cli(left + "。");
 
       if (insufficient) {
@@ -2494,7 +2529,7 @@
           biz("對！但因為我們有" + spouse + "跟小孩，不能有任何事情，必須幫自己搭建一個護城河。依照 " + age + " 歲的年紀，原本要用第 6 年倍數反算兩年期終身倍數壽險（例如 FPE）的兩年總繳保費；此年紀不在兩年期投保年齡 0–78 歲，第 6 年壽險倍數無法自動估算。那" + left + "先保留作為可靈活運用資金。");
         }
         cli("大概 " + fmtWanBare(cashWan) + "。");
-        biz(cash + "再拿去配置配息，配息率一樣算 " + cashRateS + "，一年大概有 " + cashYear + "，平均一個月大概有 " + cashMonth + "，這就是多出來的配息金流！");
+        biz(cash + "再拿去配置配息（扣 " + cashFeePctS + " 手續費，實際淨投入約 " + fmtWanBare(cashNetWan) + "），配息率一樣算 " + cashRateS + "，一年大概有 " + cashYear + "，平均一個月大概有 " + cashMonth + "，這就是多出來的配息金流！");
 
         sec("效益總結與成交問句");
         const closeSecond = ratioOff
@@ -2522,6 +2557,10 @@
         fpeCapped: fpeCapped, fpeAtMax: fpeAtMax, coverWan: showCoverWan, actualCoverWan: actualCoverWan,
         cashWan: cashWan, cashYearYuan: cashYearYuan, cashMonthYuan: cashMonthYuan, monthAt65Yuan: monthAt65Yuan,
         divPrinWan: (isFinite(divPrinWanM) && divPrinWanM > 0) ? divPrinWanM : 0,
+        divPrinFeeRate: (isFinite(divPrinWanM) && divPrinWanM > 0) ? tierFeeRate(divPrinWanM * 10000) : 0,
+        divPrinNetWan: (isFinite(divPrinWanM) && divPrinWanM > 0) ? tierNet(divPrinWanM * 10000) / 10000 : 0,
+        needFeeRate: needFeeRate, needNetWan: needNetWan,
+        cashFeeRate: tierFeeRate(cashWan * 10000), cashNetWan: cashNetWan,
         stress: stress, fx: FPE_FX, dti: dtiNow
       };
       appendObjectionScript(parts, stress, loan, need, left, payS, ratioOff);
@@ -2539,7 +2578,7 @@
         { label: "房貸金額", value: loan },
         { label: "每月還款", value: payS },
       ].concat(dtiNow && dtiNow.ok ? [{ label: "負債比", value: dtiNow.pctS + "（" + dtiNow.light + "）", tone: dtiNow.level === "g" ? "ok" : "warn" }] : []).concat([
-        { label: "打平所需配置", value: need },
+        { label: "打平所需配置（扣手續費）", value: need + "（已扣 " + needFeePctS + " 手續費，淨投入 " + fmtWanBare(needNetWan) + "）" },
         { label: "可靈活運用資金", value: left },
         { label: "FPE 兩年總繳", value: ratioOff ? "不配置保額" : (ageInRange ? prot : "—") },
         { label: "剩餘投入配息", value: fmtWanBare(cashWan) },
@@ -2657,8 +2696,10 @@
       divResults.classList.remove("hidden");
 
       if (divValid) {
-        const monthlyDiv = divPrincipal * (divRatePct / 100) / 12;
-        const yearlyDiv = divPrincipal * (divRatePct / 100);
+        const selFeeRate = tierFeeRate(divPrincipal), selFee = divPrincipal * selFeeRate, selNet = divPrincipal - selFee;
+        const monthlyDiv = selNet * (divRatePct / 100) / 12;
+        const yearlyDiv = selNet * (divRatePct / 100);
+        setText("div-fee-detail", "配置 " + fmtWanBare(divPrincipal / 10000) + "：已扣 " + Math.round(selFeeRate * 100) + "% 手續費（" + fmt(selFee) + "），實際淨投入 " + fmtWanBare(selNet / 10000) + "（" + fmt(selNet) + "）");
         document.getElementById("div-monthly").textContent = fmt(monthlyDiv);
         document.getElementById("div-yearly").textContent = fmt(yearlyDiv);
         if (mortgageValid) {
@@ -2683,6 +2724,7 @@
       } else {
         document.getElementById("div-monthly").textContent = "—";
         document.getElementById("div-yearly").textContent = "—";
+        setText("div-fee-detail", "—");
         document.getElementById("div-vs-pay").textContent = mortgageValid ? fmt(monthlyMortgage) : "—";
         gapEl.classList.add("hidden");
         gapEl.textContent = "";
@@ -2690,7 +2732,9 @@
 
       if (mortgageValid && rateValid) {
         const pay = Math.round(monthlyMortgage);
-        const needYuan = (pay * 12) / (divRatePct / 100);
+        const needYuan = tierBreakEven(pay, divRatePct);
+        const beFeeRate = tierFeeRate(needYuan);
+        setText("div-be-detail", "打平所需配置 " + fmtWanBare(needYuan / 10000) + "：已扣 " + Math.round(beFeeRate * 100) + "% 手續費（" + fmt(needYuan * beFeeRate) + "），實際淨投入 " + fmtWanBare(tierNet(needYuan) / 10000) + "，剛好產生每月 " + fmt(pay) + " 的配息。");
         const ratio = needYuan / mortgagePrincipal;
         beEl.classList.remove("hidden", "warn");
         const flex = document.getElementById("div-flex");
@@ -2715,6 +2759,7 @@
         beEl.classList.add("hidden");
         bePct.textContent = "";
         beAmt.textContent = "";
+        setText("div-be-detail", "");
       }
     }
 
