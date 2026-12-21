@@ -394,7 +394,7 @@
         "</div></div>" +
         '<div class="pv-card"><h3>同一間房子，兩種結果</h3>' + lineChart(xs4, ser4, { h: 280 }) + keyRow(ser4) +
         '<p class="pv-big">' + horizon + " 年後，多出的配息累積約 <em>" + esc(wan(m.cashYearYuan * horizon / 10000)) + "</em></p>" +
-        '<p class="cap">每年約 ' + esc(yuan(m.cashYearYuan)) + "（剩餘投入配息 " + esc(wan(m.cashWan)) + "，已扣 " + cashFeePct + "% 手續費，實際淨投入 " + esc(cashNetS) + "）；65 歲每月配息推估以配息率 " + esc(pct(m.divRatePct)) + "、回存扣 5% 手續費複利推估（同主頁）。</p></div>";
+        '<p class="cap">每年約 ' + esc(yuan(m.cashYearYuan)) + "（剩餘投入配息 " + esc(wan(m.cashWan)) + "，已扣 " + cashFeePct + "% 手續費，實際淨投入 " + esc(cashNetS) + "）；65 歲每月配息推估以配息率 " + esc(pct(m.divRatePct)) + "、回存依金額扣階梯手續費複利推估（同主頁）。</p></div>";
     }
     slot(3, "cue").innerHTML = cueHtml(secSum && secSum.parts);
 

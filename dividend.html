@@ -415,7 +415,7 @@
 </head>
 <body>
   <!-- 版本號（像旅平險網站那樣的小徽章）。改版時執行 python3 bump_version.py 同步更新兩頁，見 README.md -->
-  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/21 15:10">版本 115/12/21 15:10</span>
+  <span class="build-ver-top" id="buildVersion" data-build-version="115/12/21 15:54">版本 115/12/21 15:54</span>
   <style>
     /* 版本徽章：放在最上方「登入者／登出」列的左側；沒有那一列時放在標題上方。不在互動版 #pv 內，所以不會進 PDF */
     .build-ver-top{display:inline-block;padding:2px 8px;border-radius:10px;background:rgba(26,115,176,.10);border:1px solid rgba(26,115,176,.22);
@@ -502,8 +502,8 @@
             <input id="age" type="number" inputmode="numeric" min="1" max="65" step="1" placeholder="例如 30" value="30">
           </div>
           <div class="field">
-            <label for="fee">回存手續費（%）</label>
-            <input id="fee" type="number" inputmode="decimal" min="0" step="any" placeholder="例如 5" value="5">
+            <label>手續費（階梯，自動）</label>
+            <p class="fee-auto" id="fee-auto" style="margin:0;padding:10px 12px;border:1px dashed #9fc3dc;border-radius:10px;background:#f3f9fd;font-size:0.86rem;line-height:1.55;color:#0E4E7A;font-weight:600">首次投入與每年配息回存，依金額套用階梯手續費</p>
           </div>
         </div>
 
@@ -530,10 +530,12 @@
               <tbody></tbody>
             </table>
           </div>
-          <p class="fee-note" id="fee-note">每年配息回存扣除 5% 手續費</p>
+          <p class="fee-note" id="fee-first" style="font-weight:600;color:#0E4E7A">—</p>
+          <p class="fee-note" id="fee-note">每年配息回存依回存金額套用階梯手續費</p>
+          <p class="fee-note" id="fee-tier-note">階梯手續費：1,000 萬以上（含）2%、500～1,000 萬（含 500 萬）3%、200～500 萬（含 200 萬）4%、200 萬以下 5%。</p>
           <p class="note" id="market-note">配息率非保證，未計匯率與淨值變動，僅供試算參考。</p>
         </div>
-        <p id="empty" class="placeholder hidden">請輸入大於 0 的首次投入本金、0 以上的配息率與回存手續費，以及 1 到 65 歲的年紀。</p>
+        <p id="empty" class="placeholder hidden">請輸入大於 0 的首次投入本金、0 以上的配息率，以及 1 到 65 歲的年紀。</p>
       </section>
 
       <section class="card" id="script-card">
@@ -548,7 +550,7 @@
           <button type="button" class="btn btn-copy" id="download-present-pdf" title="把互動版每一頁匯出成 PDF，帶入目前試算數字">下載互動版 PDF</button>
           <button type="button" class="btn btn-copy btn-present" id="open-present" title="開啟給客戶看的全螢幕互動畫面，帶入目前試算數字">互動版畫面</button>
         </div>
-        <p class="note" id="script-note">配息率為試算假設；配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。</p>
+        <p class="note" id="script-note">配息率為試算假設；配息不保證且可能來自本金；推算已計入首次投入與回存的階梯手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。</p>
       </section>
 
       <div class="foot">
@@ -651,7 +653,6 @@
       const principalWan = parseFloat(document.getElementById("principal").value);
       const ratePct = parseFloat(document.getElementById("rate").value);
       const startAge = parseInt(document.getElementById("age").value, 10);
-      const feePct = parseFloat(document.getElementById("fee").value);
       const results = document.getElementById("results");
       const empty = document.getElementById("empty");
       const tbody = document.querySelector("#year-table tbody");
@@ -659,9 +660,8 @@
       const okPrincipal = isFinite(principalWan) && principalWan > 0;
       const okRate = isFinite(ratePct) && ratePct >= 0;
       const okAge = isFinite(startAge) && startAge >= 1 && startAge <= 65;
-      const okFee = isFinite(feePct) && feePct >= 0;
 
-      if (!okPrincipal || !okRate || !okAge || !okFee) {
+      if (!okPrincipal || !okRate || !okAge) {
         results.classList.add("hidden");
         empty.classList.remove("hidden");
         tbody.innerHTML = "";
@@ -673,7 +673,7 @@
       results.classList.remove("hidden");
 
       const rate = ratePct / 100;
-      const path = buildYearly(principalWan, rate, feePct, startAge);
+      const path = buildYearly(principalWan, rate, startAge);
       const rows = rowAges(startAge);
       var html = "";
       var at65 = null;
@@ -693,8 +693,10 @@
       });
 
       tbody.innerHTML = html;
-      var feeTxt = "每年配息回存扣除 " + fmtFeePct(feePct) + " 手續費";
-      document.getElementById("fee-note").textContent = feeTxt + "。";
+      document.getElementById("fee-first").textContent = firstFeeText(path) + "。";
+      document.getElementById("fee-note").textContent = reinvestFeeText(path) + "。";
+      var fa = document.getElementById("fee-auto");
+      if (fa) fa.textContent = "首次投入扣 " + pctS(path.firstFeeRate) + "；每年配息回存依回存金額套用階梯手續費";
       if (at65) {
         document.getElementById("sum65-principal").textContent = "累計投入" + fmtWan(at65.contribWan) + "、帳戶本金" + fmtWan(at65.balWan);
         document.getElementById("sum65-monthly").textContent = fmtYuan(at65.monthly);
@@ -739,14 +741,40 @@
       }).join("\n\n");
     }
 
-    /* 每年配息＝當年帳戶本金 × 配息率；年底把配息扣手續費後滾入本金。
-       定存對照用相同的首次投入，利率 1.5%。 */
-    function buildYearly(principalWan, rate, feePct, startAge) {
-      const netFactor = 1 + rate * (1 - feePct / 100);
+    /* 階梯手續費（一般投資商品標準）：1,000 萬以上 2%、500～1,000 萬 3%、200～500 萬 4%、200 萬以下 5% */
+    function tierFeeRate(amtYuan) {
+      if (amtYuan >= 10000000) return 0.02;
+      if (amtYuan >= 5000000) return 0.03;
+      if (amtYuan >= 2000000) return 0.04;
+      return 0.05;
+    }
+    function pctS(r) { return Math.round(r * 100) + "%"; }
+    function wanTxt(yuan) { return fmtWanBare(yuan / 10000); }
+    function firstFeeText(path) {
+      return "首次投入 " + fmtWanBare(path.principalWan) + "：已扣 " + pctS(path.firstFeeRate) + " 手續費 " +
+        wanTxt(path.firstFeeYuan) + "，實際淨投入 " + wanTxt(path.netPrincipalYuan) + "（以淨投入計算配息）";
+    }
+    function reinvestFeeText(path) {
+      var base = "每年配息回存依回存金額套用同一階梯手續費";
+      if (!path.reinvRates.length) return base;
+      var lo = Math.min.apply(null, path.reinvRates), hi = Math.max.apply(null, path.reinvRates);
+      return base + "（本試算回存手續費 " + (lo === hi ? pctS(lo) : pctS(lo) + "～" + pctS(hi)) +
+        "，累計回存手續費 " + wanTxt(path.reinvFeeYuan) + "）";
+    }
+
+    /* 首次投入先扣階梯手續費，淨投入才是起始帳戶本金。
+       每年配息＝當年帳戶本金 × 配息率；年底把配息依回存金額扣階梯手續費後滾入本金。
+       定存對照用相同的首次投入（不扣手續費），利率 1.5%。 */
+    function buildYearly(principalWan, rate, startAge) {
+      const principalYuan = principalWan * 10000;
+      const firstFeeRate = tierFeeRate(principalYuan);
+      const firstFeeYuan = principalYuan * firstFeeRate;
+      const netPrincipalYuan = principalYuan - firstFeeYuan;
       const depoF = 1 + DEPOSIT_PCT / 100;
       const yearsTo65 = 65 - startAge;
       const rows = [];
-      var bal = principalWan, contrib = principalWan, depo = principalWan;
+      var bal = netPrincipalYuan / 10000, contrib = principalWan, depo = principalWan;
+      var reinvFeeYuan = 0, reinvRates = [];
       for (var n = 0; n <= yearsTo65; n++) {
         const age = startAge + n;
         const yearlyAmt = bal * 10000 * rate;
@@ -755,11 +783,17 @@
           yearly: yearlyAmt, monthly: yearlyAmt / 12, depoWan: depo
         });
         if (n < yearsTo65) {
-          bal *= netFactor;
+          const rr = yearlyAmt > 0 ? tierFeeRate(yearlyAmt) : 0.05;
+          if (yearlyAmt > 0) { reinvRates.push(rr); reinvFeeYuan += yearlyAmt * rr; }
+          bal += (yearlyAmt * (1 - rr)) / 10000;
           depo *= depoF;
         }
       }
-      return { netFactor: netFactor, yearly: rows };
+      return {
+        yearly: rows, principalWan: principalWan, firstFeeRate: firstFeeRate,
+        firstFeeYuan: firstFeeYuan, netPrincipalYuan: netPrincipalYuan,
+        reinvFeeYuan: reinvFeeYuan, reinvRates: reinvRates
+      };
     }
     function snapAt(rows, n) {
       return rows[Math.max(0, Math.min(rows.length - 1, n))];
@@ -782,12 +816,10 @@
       const principalWan = parseFloat(document.getElementById("principal").value);
       const ratePct = parseFloat(document.getElementById("rate").value);
       const startAge = parseInt(document.getElementById("age").value, 10);
-      const feePct = parseFloat(document.getElementById("fee").value);
 
       const ok = isFinite(principalWan) && principalWan > 0
         && isFinite(ratePct) && ratePct >= 0
-        && isFinite(startAge) && startAge >= 1 && startAge <= 65
-        && isFinite(feePct) && feePct >= 0;
+        && isFinite(startAge) && startAge >= 1 && startAge <= 65;
 
       if (!ok) {
         body.innerHTML = "";
@@ -811,12 +843,14 @@
       if (pvBtn1) pvBtn1.disabled = false;
 
       const rate = ratePct / 100;
-      const path = buildYearly(principalWan, rate, feePct, startAge);
+      const path = buildYearly(principalWan, rate, startAge);
       const yearsTo65 = 65 - startAge;
       const rateS = String(parseFloat(Number(ratePct).toFixed(4))) + "%";
       const prinS = fmtWanBare(principalWan);
       const at65 = snapAt(path.yearly, yearsTo65);
-      const feeS = String(parseFloat(Number(feePct).toFixed(4))) + "%";
+      const feeS = pctS(path.firstFeeRate);
+      const netS = wanTxt(path.netPrincipalYuan);
+      const reinvS = path.reinvRates.length ? (Math.min.apply(null, path.reinvRates) === Math.max.apply(null, path.reinvRates) ? pctS(path.reinvRates[0]) : pctS(Math.min.apply(null, path.reinvRates)) + "～" + pctS(Math.max.apply(null, path.reinvRates))) : "5%";
 
       const parts = [];
       function sec(s) { parts.push({ sec: s }); }
@@ -844,9 +878,9 @@
         const a0 = mid[0];
         const span0 = a0.span;
         const spanWord = span0 === 5 ? "5 年" : span0 + " 年";
-        var assume = "試算假設每年配息率 " + rateS + "、回存手續費 " + feeS;
+        var assume = "試算假設每年配息率 " + rateS + "；首次投入先扣 " + feeS + " 手續費（" + wanTxt(path.firstFeeYuan) + "），實際淨投入 " + netS + "，每年配息回存再依回存金額扣階梯手續費（" + reinvS + "）";
         assume += "。";
-        biz("我們以 " + startAge + " 歲到 65 歲、每 5 年為一個級距來推算。" + assume + "如果放定存 1.5%，" + yearsTo65 + " 年下來利息沒多少，錢都被通膨吃掉。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，一年配 " + fmtYuan(a0.yearly) + "，" + spanWord + "累積配息" + fmtWan(a0.fiveSum / 10000) + "。");
+        biz("我們以 " + startAge + " 歲到 65 歲、每 5 年為一個級距來推算。" + assume + "如果放定存 1.5%，" + yearsTo65 + " 年下來利息沒多少，錢都被通膨吃掉。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，扣掉手續費後實際投入 " + netS + "，一年配 " + fmtYuan(a0.yearly) + "，" + spanWord + "累積配息" + fmtWan(a0.fiveSum / 10000) + "。");
 
         if (mid.length >= 2) {
           var walk = "這" + fmtWan(mid[0].fiveSum / 10000) + "配息不花掉";
@@ -869,7 +903,7 @@
           biz(walk);
         }
       } else {
-        biz("我們先看 65 歲這一年的現金流。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，一年配 " + fmtYuan(at65.yearly) + "。");
+        biz("我們先看 65 歲這一年的現金流。如果這 " + prinS + "放一個 " + rateS + " 配息的標的，扣 " + feeS + " 手續費後實際投入 " + netS + "，一年配 " + fmtYuan(at65.yearly) + "。");
       }
 
       biz("巴菲特大部分的財富都是在晚年才累積出來的，這就是滾雪球的威力：長長的坡道跟很濕的雪。");
@@ -893,14 +927,18 @@
         { label: "首次投入本金", value: prinS },
         { label: "每年配息率", value: rateS },
         { label: "起始年紀", value: startAge + " 歲" },
-        { label: "回存手續費", value: feeS },
+        { label: "首次投入手續費", value: feeS + "（" + wanTxt(path.firstFeeYuan) + "）" },
+        { label: "實際淨投入", value: netS },
+        { label: "回存手續費（階梯）", value: reinvS },
         { label: "累計投入", value: fmtWanBare(at65.contribWan) },
         { label: "65歲帳戶本金", value: fmtWanBare(at65.balWan) },
         { label: "65歲每月配息", value: fmtYuan(at65.monthly) }
       ];
 
       window.DIV_MODEL = {
-        principalWan: principalWan, ratePct: ratePct, startAge: startAge, feePct: feePct,
+        principalWan: principalWan, ratePct: ratePct, startAge: startAge,
+        feePct: path.firstFeeRate * 100, firstFeeRate: path.firstFeeRate, firstFeeYuan: path.firstFeeYuan,
+        netPrincipalWan: path.netPrincipalYuan / 10000, reinvFeeS: reinvS, reinvFeeYuan: path.reinvFeeYuan,
         netFactor: path.netFactor, yearsTo65: yearsTo65, prinS: prinS, rateS: rateS,
         at65: at65, mid: mid, yearly: path.yearly, rows: ages,
         depositPct: DEPOSIT_PCT,
@@ -956,7 +994,7 @@
       showLogin();
     });
 
-    ["principal", "rate", "age", "fee"].forEach(function (id) {
+    ["principal", "rate", "age"].forEach(function (id) {
       const el = document.getElementById(id);
       el.addEventListener("input", recalc);
       el.addEventListener("change", recalc);
@@ -1010,7 +1048,7 @@
         fileStem: oral ? "小資退休話術_口語版" : "小資退休話術_精確版",
         parts: parts,
         cards: cards,
-        disclaimer: "配息率為試算假設；配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。"
+        disclaimer: "配息率為試算假設；配息不保證且可能來自本金；推算已計入首次投入與回存的階梯手續費，未計匯率、稅費與淨值波動。實際以商品公告為準。"
       }, btn);
     }
     document.getElementById("download-script-pdf-oral").addEventListener("click", function () {
@@ -1084,6 +1122,6 @@
     }
     loadMarketData();
   </script>
-  <script src="present-div.js?v=20261214"></script>
+  <script src="present-div.js?v=20261221fee"></script>
 </body>
 </html>

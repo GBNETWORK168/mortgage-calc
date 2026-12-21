@@ -32,7 +32,6 @@
     principal: { id: "principal", lab: "首次投入本金", min: 1, max: 500, step: 1, f: function (v) { return wanNum(v) + " 萬"; } },
     rate: { id: "rate", lab: "每年配息率", min: 0, max: 15, step: 0.5, f: function (v) { return pct(v); } },
     age: { id: "age", lab: "起始年紀", min: 1, max: 65, step: 1, f: function (v) { return Math.round(v) + " 歲"; } },
-    fee: { id: "fee", lab: "回存手續費", min: 0, max: 10, step: 0.5, f: function (v) { return pct(v); } }
   };
   function sliderHtml(key) {
     var s = SL[key];
@@ -224,7 +223,7 @@
     return html;
   }
   function snowCap(m) {
-    var cap = "柱下「投入」＝累計自己拿出的本金，小字「帳戶」＝滾入後餘額，柱上＝該年配息。假設配息率 " + m.rateS + "、手續費 " + pct(m.feePct);
+    var cap = "柱下「投入」＝累計自己拿出的本金，小字「帳戶」＝滾入後餘額，柱上＝該年配息。假設配息率 " + m.rateS + "；首次投入扣 " + pct(m.feePct) + " 手續費（實際淨投入 " + wanNum(m.netPrincipalWan) + " 萬），回存手續費 " + (m.reinvFeeS || "5%");
     return cap + "。";
   }
 
@@ -232,7 +231,7 @@
   /* ---------- 頁面骨架（依小資話術稿：滾雪球 → 階梯式推進） ---------- */
   var PAGES = [
     { tab: "起點", sliders: "{principal}{age}" },
-    { tab: "滾雪球", sliders: "{rate}{fee}" },
+    { tab: "滾雪球", sliders: "{rate}{principal}" },
     { tab: "65歲", sliders: "{age}{rate}" },
     { tab: "下一步", sliders: "{principal}{rate}" }
   ];
@@ -251,7 +250,7 @@
         '<div class="pv-ask" data-slot="ask"></div><div class="pv-grid"><div data-slot="viz"></div>' + ctrlCard(expandSliders(p.sliders)) + "</div>" +
         '<details class="pv-cue"><summary>補充說明</summary><div class="cue-tools"><label class="oral-switch" title="改用好念的整數與短句；畫面數字仍為精確數字"><input type="checkbox" data-pv-oral><span class="oral-track" aria-hidden="true"></span><span class="oral-text">口語版</span></label></div><div class="cue-b" data-slot="cue"></div></details></section>';
     }).join("") +
-    '<p class="pv-disc">配息率為試算假設數字，配息不保證且可能來自本金；推算已計入回存手續費，未計匯率、稅費與淨值波動。定存以 1.5% 對照試算。實際以商品公告為準。</p></main>' +
+    '<p class="pv-disc">配息率為試算假設數字，配息不保證且可能來自本金；推算已計入首次投入與回存的階梯手續費，未計匯率、稅費與淨值波動。定存以 1.5% 對照試算。實際以商品公告為準。</p></main>' +
     '<footer class="pv-foot"><button type="button" class="pv-btn ghost" id="pv-prev">‹ 上一步</button><div class="pv-dots" id="pv-dots">' +
     PAGES.map(function () { return "<span></span>"; }).join("") + '</div><button type="button" class="pv-btn primary" id="pv-next">下一步 ›</button></footer>';
   if (window.PvOverlay) PvOverlay.attach(root); else document.body.appendChild(root);
@@ -294,7 +293,7 @@
     syncControls();
     if (!m) {
       for (var i = 0; i < PAGES.length; i++) {
-        slot(i, "title").textContent = "請先輸入首次投入本金、配息率、年紀與回存手續費";
+        slot(i, "title").textContent = "請先輸入首次投入本金、配息率與年紀";
         slot(i, "ask").innerHTML = ""; slot(i, "viz").innerHTML = '<div class="pv-card pv-empty">數字不完整，請用右側滑桿或回到試算頁補齊。</div>';
         slot(i, "cue").innerHTML = "";
       }
@@ -310,6 +309,7 @@
       : ["現在 65 歲，這 " + prinS + "放定存 " + dPct + "，一年利息有多少？", "放一個 " + rateS + " 配息的標的，一年配多少？"]);
     slot(0, "viz").innerHTML =
       '<div class="pv-card"><h3>同樣 ' + esc(prinS) + "，一年領多少</h3>" +
+      '<p class="cap">首次投入 ' + esc(prinS) + '：已扣 ' + esc(pct(m.feePct)) + ' 手續費 ' + esc(yuan(m.firstFeeYuan)) + '，實際淨投入 ' + esc(wanNum(m.netPrincipalWan)) + ' 萬</p>' +
       vbars([{ v: m.depoYearly, c: "#7FA9C6", t: yuan(m.depoYearly), l: "放定存", l2: dPct },
              { v: m.yearly[0].yearly, c: C.blue, t: yuan(m.yearly[0].yearly), l: "配息標的", l2: rateS }]) +
       '<div class="pv-stats" style="margin-top:8px">' + stat("起始年紀", String(m.startAge), "歲") + stat("離 65 歲還有", String(n), "年", "hl") +
@@ -409,7 +409,7 @@
     var tab = root.querySelectorAll(".pv-tab")[cur]; if (tab && window.PvOverlay && PvOverlay.scrollTab) PvOverlay.scrollTab(tab);
   }
 
-  var SNAP_IDS = ["principal", "rate", "age", "fee"];
+  var SNAP_IDS = ["principal", "rate", "age"];
   function open() {
     snapshot = { v: {} };
     SNAP_IDS.forEach(function (id) { var el = mainEl(id); if (el) snapshot.v[id] = el.value; });
