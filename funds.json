@@ -1,15 +1,15 @@
 {
-  "updated_at": "2026-12-25T09:30:15+08:00",
-  "nav_date": "2026-12-23",
+  "updated_at": "2026-12-28T09:26:54+08:00",
+  "nav_date": "2026-12-24",
   "source_note": "團隊官網配息基金頁；年化配息率＝最近一次每單位配息×年配息次數÷淨值（毛利率）",
   "funds": [
     {
       "code": "ACE17",
       "name": "聯博美國成長 AP總報酬月配",
       "risk": "RR4",
-      "rate": 14.8,
-      "nav": 67.49,
-      "nav_date": "2026-12-23",
+      "rate": 14.71,
+      "nav": 67.88,
+      "nav_date": "2026-12-24",
       "dividend_per_unit": 0.8322,
       "frequency": "月配"
     },
@@ -97,9 +97,9 @@
       "code": "ACB17",
       "name": "聯博房貸收益 AA月配",
       "risk": "RR3",
-      "rate": 8.24,
-      "nav": 9.06,
-      "nav_date": "2026-12-23",
+      "rate": 8.23,
+      "nav": 9.07,
+      "nav_date": "2026-12-24",
       "dividend_per_unit": 0.0622,
       "frequency": "月配"
     },
@@ -108,8 +108,8 @@
       "name": "富蘭克林全球債券 A(Mdis)",
       "risk": "RR2",
       "rate": 6.76,
-      "nav": 10.29,
-      "nav_date": "2026-12-23",
+      "nav": 10.3,
+      "nav_date": "2026-12-24",
       "dividend_per_unit": 0.058,
       "frequency": "月配"
     }
